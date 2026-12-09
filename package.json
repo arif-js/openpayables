@@ -1,0 +1,21 @@
+{
+  "name": "openpayables",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open-source, self-hosted Accounts Payable automation with AI extraction, 2-way/3-way PO matching, and multi-tier approvals.",
+  "license": "MIT",
+  "scripts": {
+    "install:all": "npm install && npm --prefix server install && npm --prefix frontend install",
+    "setup": "npm run install:all && npm --prefix server run prisma:generate && npm run db:push && npm run seed",
+    "dev": "concurrently -n \"server,frontend\" -c \"blue,green\" \"npm run dev:server\" \"npm run dev:frontend\"",
+    "dev:server": "cd server && npm run dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "build": "cd server && npx prisma generate && npm run build && cd ../frontend && npm run build",
+    "test": "cd server && npm test",
+    "seed": "cd server && npm run prisma:seed",
+    "db:push": "cd server && npx prisma db push"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

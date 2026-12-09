@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm run install:all
+
+      - name: Build server (Prisma + TypeScript) and frontend (TypeScript + Vite)
+        run: npm run build
+
+      - name: Run automated AP matching, approval, tenant-isolation, and security test suite
+        run: npm test

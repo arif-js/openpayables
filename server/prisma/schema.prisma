@@ -1,0 +1,259 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x", "debian-openssl-3.0.x", "linux-musl-openssl-3.0.x"]
+}
+
+model Organization {
+  id             String          @id @default(uuid())
+  name           String
+  currency       String          @default("USD")
+  settings       String?         // JSON string: { tolerance_amount: 1.0, tolerance_percentage: 1.0 }
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  users          User[]
+  suppliers      Supplier[]
+  purchaseOrders PurchaseOrder[]
+  invoices       Invoice[]
+  approvalRules  ApprovalRule[]
+  auditLogs      AuditLog[]
+}
+
+model User {
+  id             String         @id @default(uuid())
+  organizationId String
+  name           String
+  email          String         @unique
+  password       String
+  role           String         @default("member") // admin, approver, member
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actionedSteps  ApprovalStep[]
+  auditLogs      AuditLog[]
+
+  @@index([organizationId])
+}
+
+model Supplier {
+  id             String          @id @default(uuid())
+  organizationId String
+  name           String
+  email          String?
+  taxId          String?
+  bankDetails    String?
+  address        String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  purchaseOrders PurchaseOrder[]
+  invoices       Invoice[]
+
+  @@index([organizationId])
+  @@index([name])
+}
+
+model PurchaseOrder {
+  id             String              @id @default(uuid())
+  organizationId String
+  supplierId     String
+  poNumber       String
+  status         String              @default("open") // draft, open, partially_fulfilled, fulfilled, cancelled
+  issueDate      DateTime            @default(now())
+  currency       String              @default("USD")
+  subtotal       Float               @default(0)
+  taxAmount      Float               @default(0)
+  totalAmount    Float               @default(0)
+  notes          String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supplier       Supplier            @relation(fields: [supplierId], references: [id])
+  lines          PurchaseOrderLine[]
+  goodsReceipts  GoodsReceipt[]
+  invoices       Invoice[]
+
+  @@unique([organizationId, poNumber])
+  @@index([organizationId])
+  @@index([supplierId])
+}
+
+model PurchaseOrderLine {
+  id                String             @id @default(uuid())
+  purchaseOrderId   String
+  lineNumber        Int
+  description       String
+  quantity          Float
+  unitPrice         Float
+  totalAmount       Float
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  purchaseOrder     PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  invoiceLines      InvoiceLine[]
+  goodsReceiptLines GoodsReceiptLine[]
+
+  @@index([purchaseOrderId])
+}
+
+model GoodsReceipt {
+  id              String             @id @default(uuid())
+  organizationId  String
+  purchaseOrderId String
+  receiptNumber   String
+  receivedDate    DateTime           @default(now())
+  notes           String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  purchaseOrder   PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  lines           GoodsReceiptLine[]
+
+  @@index([organizationId])
+  @@index([purchaseOrderId])
+}
+
+model GoodsReceiptLine {
+  id                  String            @id @default(uuid())
+  goodsReceiptId      String
+  purchaseOrderLineId String
+  quantityReceived    Float
+  notes               String?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  goodsReceipt        GoodsReceipt      @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  purchaseOrderLine   PurchaseOrderLine @relation(fields: [purchaseOrderLineId], references: [id])
+
+  @@index([goodsReceiptId])
+  @@index([purchaseOrderLineId])
+}
+
+model Invoice {
+  id                   String          @id @default(uuid())
+  organizationId       String
+  supplierId           String?
+  purchaseOrderId      String?
+  invoiceNumber        String?
+  status               String          @default("processing") // processing, needs_manual_entry, pending_approval, approved, rejected
+  matchStatus          String          @default("unmatched") // unmatched, matched_2way, matched_3way, mismatched
+  matchReasons         String?         // JSON array of strings
+  isDuplicate          Boolean         @default(false)
+  duplicateOfInvoiceId String?
+  issueDate            DateTime?
+  dueDate              DateTime?
+  currency             String          @default("USD")
+  subtotal             Float?
+  taxAmount            Float?
+  totalAmount          Float?
+  rawText              String?
+  filePath             String?
+  fileName             String?
+  fileMime             String?
+  source               String          @default("upload") // upload, webhook
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  organization         Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supplier             Supplier?       @relation(fields: [supplierId], references: [id])
+  purchaseOrder        PurchaseOrder?  @relation(fields: [purchaseOrderId], references: [id])
+  lines                InvoiceLine[]
+  approvalSteps        ApprovalStep[]
+  extractionRuns       ExtractionRun[]
+
+  @@index([organizationId])
+  @@index([supplierId])
+  @@index([invoiceNumber])
+}
+
+model InvoiceLine {
+  id                  String             @id @default(uuid())
+  invoiceId           String
+  purchaseOrderLineId String?
+  lineNumber          Int
+  description         String
+  quantity            Float
+  unitPrice           Float
+  totalAmount         Float
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  invoice             Invoice            @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  purchaseOrderLine   PurchaseOrderLine? @relation(fields: [purchaseOrderLineId], references: [id])
+
+  @@index([invoiceId])
+  @@index([purchaseOrderLineId])
+}
+
+model ApprovalRule {
+  id             String         @id @default(uuid())
+  organizationId String
+  name           String
+  minAmount      Float          @default(0)
+  maxAmount      Float?
+  requiredRole   String         @default("approver") // approver, admin
+  stepOrder      Int            @default(1)
+  isActive       Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  steps          ApprovalStep[]
+
+  @@index([organizationId])
+}
+
+model ApprovalStep {
+  id                String        @id @default(uuid())
+  organizationId    String
+  invoiceId         String
+  approvalRuleId    String?
+  assignedRole      String        @default("approver")
+  actionedByUserId  String?
+  status            String        @default("pending") // pending, approved, rejected, sent_back
+  comment           String?
+  stepOrder         Int           @default(1)
+  actionedAt        DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  invoice           Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  approvalRule      ApprovalRule? @relation(fields: [approvalRuleId], references: [id])
+  actionedByUser    User?         @relation(fields: [actionedByUserId], references: [id])
+
+  @@index([organizationId])
+  @@index([invoiceId])
+}
+
+model AuditLog {
+  id             String       @id @default(uuid())
+  organizationId String
+  userId         String?
+  auditableType  String
+  auditableId    String
+  action         String
+  oldValues      String?      // JSON string
+  newValues      String?      // JSON string
+  ipAddress      String?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User?        @relation(fields: [userId], references: [id])
+
+  @@index([organizationId])
+  @@index([auditableId])
+}
+
+model ExtractionRun {
+  id              String   @id @default(uuid())
+  organizationId  String
+  invoiceId       String
+  provider        String   // hosted, ollama, mock
+  rawResponse     String?
+  extractedJson   String?  // JSON string
+  confidenceScore Float?
+  status          String   // success, failed
+  errorMessage    String?
+  latencyMs       Int?
+  createdAt       DateTime @default(now())
+  invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([invoiceId])
+}

@@ -1,0 +1,55 @@
+# Environment & Secrets (NEVER commit real .env files)
+.env
+.env.*
+!.env.example
+server/.env
+server/.env.*
+!server/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# Databases (SQLite local & WAL/journal files)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+server/prisma/*.db*
+
+# User Uploads & Generated Sample PDFs
+server/uploads/*
+!server/uploads/.gitkeep
+
+# Dependencies
+node_modules/
+server/node_modules/
+frontend/node_modules/
+
+# Build Artifacts & Caches
+dist/
+build/
+server/dist/
+frontend/dist/
+.vercel/
+.tsbuildinfo
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Keys & Certificates
+*.pem
+*.key
+*.cert
+*.crt
+
+# IDE & OS
+.DS_Store
+.idea/
+.vscode/
+Thumbs.db
