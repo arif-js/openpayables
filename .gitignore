@@ -53,3 +53,6 @@ yarn-error.log*
 .idea/
 .vscode/
 Thumbs.db
+
+# Agent session metadata
+.commandcode/
