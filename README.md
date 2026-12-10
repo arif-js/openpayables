@@ -25,18 +25,6 @@ Automate vendor invoice intake, AI/OCR field extraction, 2-way & 3-way Purchase 
 
 ---
 
-## Tech Stack
-
-| Layer | Technology |
-| :--- | :--- |
-| **Frontend** | React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons |
-| **Backend API** | Node.js 20, Express, TypeScript, Zod, JWT Auth |
-| **Database & ORM** | Prisma ORM (SQLite out of the box; swappable to PostgreSQL) |
-| **PDF & AI Layer** | `pdf-parse` v2, `pdfkit` (live sample generator), OpenAI-compatible REST adapter, Ollama adapter, Heuristic Demo adapter |
-| **Deployment** | Vercel (Serverless Demo + CDN) or Docker Compose (Self-Hosted) |
-
----
-
 ## Quick Start (Local Development)
 
 ### Prerequisites
@@ -60,16 +48,19 @@ Open **http://localhost:5173** and click any **1-Click Instant Demo Account** (`
 
 ---
 
-## Deploy to Vercel (Public Demo + BYOK)
+## Try It or Deploy It Yourself
 
-This repository includes [`vercel.json`](./vercel.json) and [`api/index.js`](./api/index.js) preconfigured for zero-friction Vercel deployment:
+### Use the hosted demo
+The public demo runs with an ephemeral database and **no API key needed** — log in with any 1-click demo account, then:
+- Click **Upload Invoice** → **Try a 1-Click Live Sample PDF** to see extraction, matching, and approvals instantly, or upload your own PDF/image.
+- To use real AI extraction, add **your own** API key (Gemini, OpenAI, Groq, DeepSeek, or OpenRouter) in **AI & Settings** (`/settings`). Your key is stored only in your browser and never sent to the server.
 
-1. Push this repository to GitHub.
-2. Import the repository in **[Vercel](https://vercel.com/new)** (keep Root Directory as `./`).
-3. *(Recommended)* Add `JWT_SECRET` in Vercel **Environment Variables** (`openssl rand -hex 32`) so sessions persist across serverless warm instances.
-4. Click **Deploy**.
+### Deploy your own instance
+The repo ships with [`vercel.json`](./vercel.json) (serverless) and a [`Dockerfile`](./server/Dockerfile) so you can run your own copy:
+- **Vercel (free, easiest):** push this repo to GitHub, import it on [vercel.com/new](https://vercel.com/new), and deploy. Without an external `DATABASE_URL` it seeds an ephemeral demo DB in `/tmp`; for persistent data, switch Prisma to PostgreSQL and set `DATABASE_URL`.
+- **Docker (self-hosted):** see below.
 
-> **How Demo Storage Works on Vercel:** When deployed to Vercel without an external `DATABASE_URL`, OpenPayables automatically initializes an ephemeral SQLite database in `/tmp/openpayables.db` and seeds the demo organization, POs, goods receipts, and sample invoices. Visitors can explore the full workflow with 1-click sample PDFs or enter their own LLM API key in **AI & Settings** (stored only in their browser). For persistent cloud data on Vercel, switch Prisma `datasource db` to `postgresql` and set `DATABASE_URL`.
+> **Note:** Both options default to `DEMO_MODE=true`. For a private, non-public instance, set `DEMO_MODE=false` and a strong `JWT_SECRET` (see the Security checklist below).
 
 ---
 

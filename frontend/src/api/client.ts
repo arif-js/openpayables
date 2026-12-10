@@ -140,6 +140,21 @@ export async function apiRequest<T>(
   const data = isJson ? await response.json() : null;
 
   if (!response.ok) {
+    // Friendly message when the demo server is overloaded or rate-limited.
+    // 429 = api rate limit; 502/503/504 = Vercel free-tier cold start / capacity.
+    if (
+      response.status === 429 ||
+      response.status === 502 ||
+      response.status === 503 ||
+      response.status === 504
+    ) {
+      throw new ApiError(
+        response.status,
+        'The demo server is busy handling many requests right now. Please wait a moment and try again.',
+        data
+      );
+    }
+
     const errorMessage =
       data?.message ||
       (data?.errors ? Object.values(data.errors).flat().join(' ') : 'Request failed');
