@@ -68,6 +68,17 @@ function formatUserResponse(user: any, organization: any) {
 
 // POST /api/auth/register
 router.post('/register', async (req, res: Response) => {
+  // Public Vercel playground is sample-only: no new organizations. Any
+  // self-hosted instance (including DEMO_MODE=true) keeps registration.
+  if (config.isEphemeralPublicDemo) {
+    res.status(403).json({
+      message:
+        'This is a public demo with an ephemeral database. Registration is disabled — use a 1-click demo account instead.',
+      errors: { email: ['Registration is disabled on the public demo.'] },
+    });
+    return;
+  }
+
   const result = registerSchema.safeParse(req.body);
   if (!result.success) {
     res.status(422).json({

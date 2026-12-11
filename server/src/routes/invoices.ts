@@ -485,6 +485,17 @@ router.post(
     });
   },
   async (req: AuthenticatedRequest, res: Response) => {
+    // Public Vercel playground is sample-only: block raw file uploads to keep
+    // the shared ephemeral environment clean and prevent bandwidth abuse.
+    // Any self-hosted instance (including DEMO_MODE=true) keeps uploads.
+    if (config.isEphemeralPublicDemo) {
+      res.status(403).json({
+        message:
+          'This is a public demo. Direct file upload is disabled — use the 1-Click Sample PDFs instead.',
+      });
+      return;
+    }
+
     if (!req.file) {
       res.status(422).json({ message: 'No invoice document uploaded.' });
       return;

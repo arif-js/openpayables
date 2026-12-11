@@ -51,16 +51,21 @@ Open **http://localhost:5173** and click any **1-Click Instant Demo Account** (`
 ## Try It or Deploy It Yourself
 
 ### Use the hosted demo
-The public demo runs with an ephemeral database and **no API key needed** — log in with any 1-click demo account, then:
-- Click **Upload Invoice** → **Try a 1-Click Live Sample PDF** to see extraction, matching, and approvals instantly, or upload your own PDF/image.
-- To use real AI extraction, add **your own** API key (Gemini, OpenAI, Groq, DeepSeek, or OpenRouter) in **AI & Settings** (`/settings`). Your key is stored only in your browser and never sent to the server.
+The public demo is a **play-only, sample-only environment** and needs **no API key** — log in with any 1-click demo account, then:
+- Click **Upload Invoice** → **Try a 1-Click Live Sample PDF** to see extraction, matching, and approvals instantly.
+- To use real AI extraction, add **your own** API key (Gemini, OpenAI, Groq, DeepSeek, or OpenRouter) in **AI & Settings** (`/settings`) and try it on the sample PDFs. Your key is stored only in your browser and never sent to the server.
+
+To keep the shared demo fast and clean, the public instance is intentionally limited:
+- **Registration is disabled** — use the 1-click admin/approver/member demo accounts.
+- **Direct file upload is disabled** — the sample PDFs cover clean match, quantity mismatch, and duplicate detection.
+- **Data is ephemeral** — the SQLite DB lives in `/tmp` and resets on redeploy/cold start, so the demo stays tidy.
 
 ### Deploy your own instance
 The repo ships with [`vercel.json`](./vercel.json) (serverless) and a [`Dockerfile`](./server/Dockerfile) so you can run your own copy:
 - **Vercel (free, easiest):** push this repo to GitHub, import it on [vercel.com/new](https://vercel.com/new), and deploy. Without an external `DATABASE_URL` it seeds an ephemeral demo DB in `/tmp`; for persistent data, switch Prisma to PostgreSQL and set `DATABASE_URL`.
 - **Docker (self-hosted):** see below.
 
-> **Note:** Both options default to `DEMO_MODE=true`. For a private, non-public instance, set `DEMO_MODE=false` and a strong `JWT_SECRET` (see the Security checklist below).
+> **Note about the sample-only lock:** The play-only restrictions (no registration, no direct upload) apply **only to the public Vercel playground**, which runs with an ephemeral `/tmp` database and no external `DATABASE_URL`. Any instance you deploy with a real database — Vercel + PostgreSQL, or Docker with persistent SQLite — keeps full registration and upload regardless of `DEMO_MODE`. Use `DEMO_MODE=false` with a strong `JWT_SECRET` for a private instance (see the Security checklist below).
 
 ---
 

@@ -43,6 +43,7 @@ export const Invoices: React.FC = () => {
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
+  const [demoMode, setDemoMode] = useState<boolean>(false);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +87,12 @@ export const Invoices: React.FC = () => {
 
   useEffect(() => {
     loadInvoices();
+  }, []);
+
+  useEffect(() => {
+    apiRequest<{ ephemeralDemo?: boolean; demoMode?: boolean }>('/health')
+      .then((res) => setDemoMode(Boolean(res.ephemeralDemo ?? res.demoMode)))
+      .catch(() => undefined);
   }, []);
 
   // Auto-open invoice if `?inspect=<id>` is present in URL
@@ -525,22 +532,35 @@ export const Invoices: React.FC = () => {
                   </div>
                 )}
 
-                <div className="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-emerald-500 transition-colors bg-slate-50">
-                  <UploadCloud className="w-9 h-9 text-emerald-600 mx-auto mb-2" />
-                  <p className="text-sm font-semibold text-slate-800">
-                    Click to browse or drag file here
-                  </p>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Supports PDF, PNG, JPG, WEBP (up to 10MB)
-                  </p>
-                  <input
-                    type="file"
-                    accept=".pdf,.png,.jpg,.jpeg,.webp"
-                    onChange={handleFileUpload}
-                    disabled={isSubmitting}
-                    className="mt-3 text-xs block mx-auto file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100"
-                  />
-                </div>
+                {demoMode ? (
+                  <div className="p-4 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-900">
+                    <div className="flex items-center space-x-2 font-semibold">
+                      <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                      <span>Demo uploads are sample-only</span>
+                    </div>
+                    <p className="mt-1.5 text-amber-800">
+                      Direct file upload is disabled on the public demo to keep it clean and fast.
+                      Use the 1-Click Sample PDFs below to test the full workflow.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-emerald-500 transition-colors bg-slate-50">
+                    <UploadCloud className="w-9 h-9 text-emerald-600 mx-auto mb-2" />
+                    <p className="text-sm font-semibold text-slate-800">
+                      Click to browse or drag file here
+                    </p>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Supports PDF, PNG, JPG, WEBP (up to 10MB)
+                    </p>
+                    <input
+                      type="file"
+                      accept=".pdf,.png,.jpg,.jpeg,.webp"
+                      onChange={handleFileUpload}
+                      disabled={isSubmitting}
+                      className="mt-3 text-xs block mx-auto file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100"
+                    />
+                  </div>
+                )}
 
                 <div className="space-y-2">
                   <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">

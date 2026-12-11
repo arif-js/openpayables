@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { apiRequest } from '../api/client';
 import { Building2, KeyRound, Mail, User as UserIcon, AlertCircle, ArrowRight } from 'lucide-react';
 
 export const Register: React.FC = () => {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const [demoMode, setDemoMode] = useState<boolean | null>(null);
 
   const [formData, setFormData] = useState({
     organization_name: '',
@@ -25,6 +27,12 @@ export const Register: React.FC = () => {
       [e.target.name]: e.target.value,
     }));
   };
+
+  useEffect(() => {
+    apiRequest<{ ephemeralDemo?: boolean; demoMode?: boolean }>('/health')
+      .then((res) => setDemoMode(Boolean(res.ephemeralDemo ?? res.demoMode)))
+      .catch(() => setDemoMode(false));
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,6 +70,28 @@ export const Register: React.FC = () => {
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+        {demoMode ? (
+          <div className="bg-white py-10 px-6 shadow-sm border border-slate-200 rounded-xl sm:px-10 text-center">
+            <div className="w-11 h-11 rounded-xl bg-emerald-600 flex items-center justify-center text-white font-bold text-xl mx-auto mb-4">
+              OP
+            </div>
+            <AlertCircle className="w-5 h-5 text-amber-500 mx-auto mb-2" />
+            <h3 className="text-base font-bold text-slate-900">
+              This is a public demo only
+            </h3>
+            <p className="text-sm text-slate-500 mt-2">
+              New organizations can&rsquo;t be created here. The demo uses an ephemeral
+              database and is for trying the workflow — use a 1-click demo account on the
+              login screen instead.
+            </p>
+            <Link
+              to="/login"
+              className="mt-5 inline-flex items-center justify-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg"
+            >
+              <ArrowRight className="w-4 h-4 mr-1.5" /> Go to Login
+            </Link>
+          </div>
+        ) : (
         <div className="bg-white py-8 px-6 shadow-sm border border-slate-200 rounded-xl sm:px-10">
           {error && (
             <div className="mb-5 p-3 rounded-lg bg-red-50 border border-red-200 flex items-start space-x-2.5 text-sm text-red-800">
@@ -210,6 +240,7 @@ export const Register: React.FC = () => {
             </Link>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

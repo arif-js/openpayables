@@ -16,6 +16,10 @@ export const isProduction = process.env.NODE_ENV === 'production';
 export const isDemoMode =
   process.env.DEMO_MODE === 'true' ||
   (isVercel && !process.env.DATABASE_URL);
+// The public Vercel playground (ephemeral /tmp SQLite, no external DB) is
+// sample-only: registration and raw file uploads are disabled to keep it
+// fast and clean. Any self-hosted instance (even DEMO_MODE=true) keeps them.
+export const isEphemeralPublicDemo = isVercel && !process.env.DATABASE_URL;
 
 function resolveJwtSecret(): string {
   const raw = (process.env.JWT_SECRET || '').trim();
@@ -48,6 +52,7 @@ export const config = {
   isVercel,
   isProduction,
   isDemoMode,
+  isEphemeralPublicDemo,
   ai: {
     provider: (process.env.AI_PROVIDER || 'demo').toLowerCase(),
     baseUrl: (process.env.AI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, ''),

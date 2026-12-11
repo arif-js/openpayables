@@ -161,12 +161,14 @@ export const Login: React.FC = () => {
             </div>
           )}
 
-          <div className="mt-6 text-center">
-            <span className="text-xs text-slate-500">Need to register a new organization? </span>
-            <Link to="/register" className="text-xs font-semibold text-emerald-600 hover:text-emerald-700">
-              Register here
-            </Link>
-          </div>
+          {!showDemoAccounts && (
+            <div className="mt-6 text-center">
+              <span className="text-xs text-slate-500">Need to register a new organization? </span>
+              <Link to="/register" className="text-xs font-semibold text-emerald-600 hover:text-emerald-700">
+                Register here
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     </div>

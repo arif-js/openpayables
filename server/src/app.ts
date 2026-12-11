@@ -66,6 +66,7 @@ app.get('/api/health', (_req, res) => {
     service: 'OpenPayables Core AP Automation API',
     database: resolvedDatabaseUrl.startsWith('file:') ? 'SQLite' : 'PostgreSQL',
     demoMode: config.isDemoMode || (!config.isProduction && process.env.DEMO_MODE !== 'false'),
+    ephemeralDemo: config.isEphemeralPublicDemo,
     timestamp: new Date().toISOString(),
   });
 });
