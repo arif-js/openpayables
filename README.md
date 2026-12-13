@@ -1,5 +1,8 @@
 # OpenPayables
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-openpayables.arifcodes.com-blue)](https://openpayables.arifcodes.com)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 **Open-source, self-hosted Accounts Payable (AP) automation for SMBs.**  
 Automate vendor invoice intake, AI/OCR field extraction, 2-way & 3-way Purchase Order (PO) matching, duplicate bill detection, role-based approval routing, and accounting CSV export — with **zero mandatory SaaS fees**.
 
@@ -51,7 +54,7 @@ Open **http://localhost:5173** and click any **1-Click Instant Demo Account** (`
 ## Try It or Deploy It Yourself
 
 ### Use the hosted demo
-The public demo is a **play-only, sample-only environment** and needs **no API key** — log in with any 1-click demo account, then:
+Try the live playground at **[openpayables.arifcodes.com](https://openpayables.arifcodes.com)** — it is a **play-only, sample-only environment** and needs **no API key**. Log in with any 1-click demo account, then:
 - Click **Upload Invoice** → **Try a 1-Click Live Sample PDF** to see extraction, matching, and approvals instantly.
 - To use real AI extraction, add **your own** API key (Gemini, OpenAI, Groq, DeepSeek, or OpenRouter) in **AI & Settings** (`/settings`) and try it on the sample PDFs. Your key is stored only in your browser and never sent to the server.
 
