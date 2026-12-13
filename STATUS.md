@@ -1,0 +1,51 @@
+# STATUS: openpayables
+
+> Working state for agents. Read at the start of every session, update before you finish (session protocol: `../../../../AGENTS.md`). Lifecycle and deployment facts (track, live URL, host, published version) live in `../../../STATUS.md`, row **openpayables**. Durable rules live in `AGENTS.md`.
+
+_Last updated: 2026-12-13 by Claude (Cowork)_
+
+## Snapshot
+
+| Field | Value |
+| :--- | :--- |
+| Stage | Live |
+| Version | 0.1.0 (source: `package.json`) |
+| Branch | main |
+| Lifecycle row | `../../../STATUS.md` → openpayables |
+
+## Current focus
+
+- None set yet. Take it from Arif's request and record it here.
+
+## In progress
+
+- None recorded.
+
+## Waiting on Arif
+
+- None recorded.
+
+## Next up
+
+- None recorded.
+
+## Known issues
+
+- Public Vercel playground is intentionally locked to sample only demo mode. Not a bug.
+
+## Session log
+
+### 2026-12-13 · Claude (Cowork) · Agent setup
+- Changed: created this `STATUS.md` from git history and `Web & Others/STATUS.md`; other agent files touched: CLAUDE.md, GEMINI.md.
+- Verified: not run (documentation only, no code changed).
+- Follow ups: the open items above.
+- Recent commits at setup time:
+  - `2026-12-13 25d11f0 docs: add live demo badge and link to openpayables.arifcodes.com`
+  - `2026-12-11 9adc1d2 feat: lock public Vercel playground to sample-only demo`
+  - `2026-12-10 6feea46 feat: show friendly message when demo server is busy`
+  - `2026-12-09 998a26c chore: ignore agent session metadata`
+  - `2026-12-09 ee98079 feat: add sample PDF invoice generation and types`
+
+## Earlier history
+
+- None yet.
