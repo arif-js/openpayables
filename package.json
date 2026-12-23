@@ -16,6 +16,6 @@
     "db:push": "cd server && npx prisma db push"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^10.1.0"
   }
 }
