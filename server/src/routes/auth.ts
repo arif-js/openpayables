@@ -82,7 +82,7 @@ router.post('/register', async (req, res: Response) => {
   const result = registerSchema.safeParse(req.body);
   if (!result.success) {
     res.status(422).json({
-      message: result.error.errors[0]?.message || 'Validation failed',
+      message: result.error.issues[0]?.message || 'Validation failed',
       errors: result.error.flatten().fieldErrors,
     });
     return;
@@ -139,7 +139,7 @@ router.post('/login', async (req, res: Response) => {
   const result = loginSchema.safeParse(req.body);
   if (!result.success) {
     res.status(422).json({
-      message: result.error.errors[0]?.message || 'Validation failed',
+      message: result.error.issues[0]?.message || 'Validation failed',
       errors: result.error.flatten().fieldErrors,
     });
     return;

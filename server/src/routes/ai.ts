@@ -53,7 +53,7 @@ router.post(
     const parsed = testAiSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(422).json({
-        message: parsed.error.errors[0]?.message || 'Invalid AI configuration.',
+        message: parsed.error.issues[0]?.message || 'Invalid AI configuration.',
       });
       return;
     }

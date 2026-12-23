@@ -36,14 +36,24 @@ const updateMemberRoleSchema = z.object({
   role: z.enum(['admin', 'approver', 'member']),
 });
 
-const approvalRuleSchema = z.object({
+const approvalRuleFields = z.object({
   name: z.string().min(1, 'Rule name is required'),
-  minAmount: z.number().min(0).default(0),
+  minAmount: z.number().min(0),
   maxAmount: z.number().positive().nullable().optional(),
-  requiredRole: z.enum(['approver', 'admin']).default('approver'),
-  stepOrder: z.number().int().min(1).max(10).default(1),
-  isActive: z.boolean().optional().default(true),
+  requiredRole: z.enum(['approver', 'admin']),
+  stepOrder: z.number().int().min(1).max(10),
+  isActive: z.boolean(),
 });
+
+const approvalRuleSchema = approvalRuleFields.extend({
+  minAmount: approvalRuleFields.shape.minAmount.default(0),
+  requiredRole: approvalRuleFields.shape.requiredRole.default('approver'),
+  stepOrder: approvalRuleFields.shape.stepOrder.default(1),
+  isActive: approvalRuleFields.shape.isActive.default(true),
+});
+
+// Updates have no defaults: zod 4 fills defaults in partial(), which would reset fields that were not sent.
+const updateApprovalRuleSchema = approvalRuleFields.partial();
 
 function formatOrgResponse(org: any) {
   let settings = { tolerance_amount: 1.0, tolerance_percentage: 1.0 };
@@ -90,7 +100,7 @@ router.put(
     const result = updateOrgSchema.safeParse(req.body);
     if (!result.success) {
       res.status(422).json({
-        message: result.error.errors[0]?.message || 'Validation failed',
+        message: result.error.issues[0]?.message || 'Validation failed',
         errors: result.error.flatten().fieldErrors,
       });
       return;
@@ -166,7 +176,7 @@ router.post(
     const parsed = createMemberSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(422).json({
-        message: parsed.error.errors[0]?.message || 'Validation failed',
+        message: parsed.error.issues[0]?.message || 'Validation failed',
       });
       return;
     }
@@ -384,7 +394,7 @@ router.post(
     const parsed = approvalRuleSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(422).json({
-        message: parsed.error.errors[0]?.message || 'Invalid approval rule configuration.',
+        message: parsed.error.issues[0]?.message || 'Invalid approval rule configuration.',
       });
       return;
     }
@@ -437,7 +447,7 @@ router.put(
       return;
     }
 
-    const parsed = approvalRuleSchema.partial().safeParse(req.body);
+    const parsed = updateApprovalRuleSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(422).json({ message: 'Invalid approval rule fields.' });
       return;
