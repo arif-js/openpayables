@@ -34,7 +34,7 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
   const result = supplierSchema.safeParse(req.body);
   if (!result.success) {
     res.status(422).json({
-      message: result.error.errors[0]?.message || 'Validation failed',
+      message: result.error.issues[0]?.message || 'Validation failed',
       errors: result.error.flatten().fieldErrors,
     });
     return;
@@ -64,7 +64,7 @@ router.put('/:id', authenticate, async (req: AuthenticatedRequest, res: Response
   const result = supplierSchema.safeParse(req.body);
   if (!result.success) {
     res.status(422).json({
-      message: result.error.errors[0]?.message || 'Validation failed',
+      message: result.error.issues[0]?.message || 'Validation failed',
       errors: result.error.flatten().fieldErrors,
     });
     return;

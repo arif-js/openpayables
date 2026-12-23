@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../db';
+import { MAX_LINE_ITEMS, TOO_MANY_LINE_ITEMS } from '../limits';
 import { authenticate } from '../middleware/auth';
 import { AuthenticatedRequest } from '../types';
 
@@ -19,7 +20,10 @@ const poSchema = z.object({
   currency: z.string().length(3).optional().default('USD'),
   issueDate: z.string().optional(),
   notes: z.string().optional(),
-  lines: z.array(poLineSchema).min(1, 'At least one line item is required'),
+  lines: z
+    .array(poLineSchema)
+    .min(1, 'At least one line item is required')
+    .max(MAX_LINE_ITEMS, TOO_MANY_LINE_ITEMS),
 });
 
 const goodsReceiptSchema = z.object({
@@ -32,7 +36,7 @@ const goodsReceiptSchema = z.object({
       quantityReceived: z.number().nonnegative(),
       notes: z.string().optional(),
     })
-  ).min(1),
+  ).min(1).max(MAX_LINE_ITEMS, TOO_MANY_LINE_ITEMS),
 });
 
 // GET /api/purchase-orders
@@ -56,7 +60,7 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
   const result = poSchema.safeParse(req.body);
   if (!result.success) {
     res.status(422).json({
-      message: result.error.errors[0]?.message || 'Validation failed',
+      message: result.error.issues[0]?.message || 'Validation failed',
       errors: result.error.flatten().fieldErrors,
     });
     return;
@@ -135,7 +139,7 @@ router.post('/:id/goods-receipt', authenticate, async (req: AuthenticatedRequest
   const result = goodsReceiptSchema.safeParse(req.body);
   if (!result.success) {
     res.status(422).json({
-      message: result.error.errors[0]?.message || 'Validation failed',
+      message: result.error.issues[0]?.message || 'Validation failed',
       errors: result.error.flatten().fieldErrors,
     });
     return;

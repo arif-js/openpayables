@@ -102,7 +102,7 @@ router.post('/inbound-email', webhookLimiter, async (req: Request, res: Response
   const parsed = inboundEmailSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(422).json({
-      message: parsed.error.errors[0]?.message || 'Invalid webhook payload.',
+      message: parsed.error.issues[0]?.message || 'Invalid webhook payload.',
     });
     return;
   }
