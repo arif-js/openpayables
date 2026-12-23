@@ -35,6 +35,12 @@ _Last updated: 2026-12-23 by Claude (Claude Code)_
 
 ## Session log
 
+### 2026-12-23 · Claude (Claude Code) · Zod 4 and line item limit
+- Changed: updated `zod` to 4.6.7 in `server` and limited purchase order, goods receipt and invoice revision lists to 1,000 line items (`server/src/limits.ts`). Before this, one large request from a signed in user could use over 1 GB of memory. Both parts are needed: zod alone does not stop it.
+- Changed: approval rule updates now use a schema without defaults, because zod 4 fills defaults in `partial()`.
+- Verified: `npm test` (11/11), `npm run build`, server production audit reports 0 vulnerabilities. Old and new validation rules compared on generated inputs.
+- Follow ups: some default error messages have new wording.
+
 ### 2026-12-23 · Claude (Claude Code) · Dependabot config
 - Changed: added `.github/dependabot.yml` (weekly npm, monthly GitHub Actions, minor and patch updates grouped).
 - Verified: YAML parses; no code changed. Dependabot starts once this is on the default branch.

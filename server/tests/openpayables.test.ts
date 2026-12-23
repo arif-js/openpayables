@@ -354,7 +354,13 @@ test('6. Team Members & Custom Approval Rules Management', async () => {
     }
   );
   assert.equal(toggleRes.status, 200);
-  assert.equal(((await toggleRes.json()) as any).rule.isActive, false);
+  const toggledRule = ((await toggleRes.json()) as any).rule;
+  assert.equal(toggledRule.isActive, false);
+  // Fields that were not sent keep their saved values
+  assert.equal(toggledRule.name, 'CFO High-Value Tier');
+  assert.equal(toggledRule.minAmount, 10000);
+  assert.equal(toggledRule.requiredRole, 'admin');
+  assert.equal(toggledRule.stepOrder, 3);
 
   // Invite new team member
   const memRes = await fetch(`${baseUrl}/api/organization/members`, {
@@ -738,4 +744,59 @@ test('10. LLM Nullable Schema Coercion, Multipart Magic Bytes, Unexposed Uploads
     }
   );
   assert.equal(delCustomRes.status, 200);
+});
+
+test('11. Oversized line item lists are refused without checking every item', async () => {
+  const { MAX_LINE_ITEMS, TOO_MANY_LINE_ITEMS } = await import('../src/limits');
+  const headers = {
+    Authorization: `Bearer ${adminToken}`,
+    'Content-Type': 'application/json',
+  };
+
+  const invoices = ((await (await fetch(`${baseUrl}/api/invoices`, { headers })).json()) as any)
+    .invoices;
+  const editable = invoices.find((i: any) => i.status !== 'approved');
+  assert.ok(editable);
+
+  const targets = [
+    { method: 'POST', path: '/api/purchase-orders', extra: { supplierId: 's', poNumber: 'PO-BIG' } },
+    {
+      method: 'POST',
+      path: '/api/purchase-orders/any/goods-receipt',
+      extra: { receiptNumber: 'GR-BIG' },
+    },
+    { method: 'PUT', path: `/api/invoices/${editable.id}`, extra: {} },
+  ];
+
+  for (const { method, path, extra } of targets) {
+    const res = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers,
+      body: JSON.stringify({ ...extra, lines: new Array(200_000).fill(0) }),
+    });
+    assert.equal(res.status, 422, path);
+    const body = (await res.json()) as any;
+    assert.equal(body.message, TOO_MANY_LINE_ITEMS, path);
+    // One error for the whole list, not one per item
+    if (body.errors) assert.equal(body.errors.lines.length, 1, path);
+  }
+
+  // A purchase order at exactly the limit still works
+  const suppliers = ((await (await fetch(`${baseUrl}/api/suppliers`, { headers })).json()) as any)
+    .suppliers;
+  const okRes = await fetch(`${baseUrl}/api/purchase-orders`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      supplierId: suppliers[0].id,
+      poNumber: 'PO-AT-LIMIT',
+      lines: Array.from({ length: MAX_LINE_ITEMS }, () => ({
+        description: 'Item',
+        quantity: 1,
+        unitPrice: 1,
+      })),
+    }),
+  });
+  assert.equal(okRes.status, 201);
+  assert.equal(((await okRes.json()) as any).purchaseOrder.lines.length, MAX_LINE_ITEMS);
 });

@@ -5,6 +5,7 @@ import fs from 'fs';
 import os from 'os';
 import { z } from 'zod';
 import { prisma } from '../db';
+import { MAX_LINE_ITEMS, TOO_MANY_LINE_ITEMS } from '../limits';
 import { config } from '../config';
 import { authenticate } from '../middleware/auth';
 import { rateLimit } from '../middleware/security';
@@ -550,6 +551,7 @@ const updateInvoiceSchema = z.object({
       })
     )
     .min(1, 'At least one line item is required')
+    .max(MAX_LINE_ITEMS, TOO_MANY_LINE_ITEMS)
     .optional(),
 });
 
@@ -610,7 +612,7 @@ router.put('/:id', authenticate, async (req: AuthenticatedRequest, res: Response
   const parsedBody = updateInvoiceSchema.safeParse(req.body);
   if (!parsedBody.success) {
     res.status(422).json({
-      message: parsedBody.error.errors[0]?.message || 'Invalid invoice revision payload.',
+      message: parsedBody.error.issues[0]?.message || 'Invalid invoice revision payload.',
     });
     return;
   }
