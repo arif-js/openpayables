@@ -56,3 +56,6 @@ Thumbs.db
 
 # Agent session metadata
 .commandcode/
+
+# Private maintainer notes, never committed
+/STATUS.md
