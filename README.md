@@ -2,6 +2,7 @@
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-openpayables.arifcodes.com-blue)](https://openpayables.arifcodes.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/arif-js/openpayables?style=social)](https://github.com/arif-js/openpayables)
 
 **Open-source, self-hosted Accounts Payable (AP) automation for SMBs.**  
 Automate vendor invoice intake, AI/OCR field extraction, 2-way & 3-way Purchase Order (PO) matching, duplicate bill detection, role-based approval routing, and accounting CSV export — with **zero mandatory SaaS fees**.
@@ -139,6 +140,12 @@ Set `INBOUND_WEBHOOK_SECRET` (`openssl rand -hex 32`) in your server environment
   ```
 
 ---
+
+## Support
+
+If OpenPayables helped you, please consider giving it a star on GitHub.
+
+Found a bug or have a suggestion? Open an [issue](https://github.com/arif-js/openpayables/issues).
 
 ## License
 
