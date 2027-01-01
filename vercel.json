@@ -6,7 +6,7 @@
   "functions": {
     "api/**/*.js": {
       "maxDuration": 30,
-      "includeFiles": "server/node_modules/{.prisma/client/**,@prisma/client/**,pdfkit/js/data/**}"
+      "includeFiles": "server/node_modules/{.prisma/client/**,@prisma/client/**,pdfkit/js/{data,standard-fonts}/**}"
     }
   },
   "rewrites": [

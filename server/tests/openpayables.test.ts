@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 
 // Configure isolated temporary SQLite DB BEFORE dynamically importing app modules
 const testDbPath = `/tmp/openpayables_test_${Date.now()}_${Math.random().toString(36).slice(2)}.db`;
@@ -799,4 +801,38 @@ test('11. Oversized line item lists are refused without checking every item', as
   });
   assert.equal(okRes.status, 201);
   assert.equal(((await okRes.json()) as any).purchaseOrder.lines.length, MAX_LINE_ITEMS);
+});
+
+test('12. The public playground signs the same sessions on every instance, and nothing else does', async () => {
+  const run = promisify(execFile);
+  const secretFor = async (overrides: Record<string, string>) => {
+    const env: NodeJS.ProcessEnv = { ...process.env, ...overrides };
+    for (const key of ['DATABASE_URL', 'JWT_SECRET', 'NODE_ENV', 'VERCEL', 'VERCEL_DEPLOYMENT_ID', 'VERCEL_URL']) {
+      // An empty value also stops dotenv from filling it in from a local file
+      if (!(key in overrides)) env[key] = '';
+    }
+    const { stdout } = await run(
+      process.execPath,
+      ['--import', 'tsx', '-e', "import('./src/config.ts').then((m) => console.log('secret=' + m.config.jwtSecret))"],
+      { env, cwd: new URL('..', import.meta.url) }
+    );
+    return stdout.match(/secret=(.*)/)![1];
+  };
+  const database = 'postgresql://user:pass@db.example/app';
+
+  const [one, two, nextDeploy, hostedOne, hostedTwo, ownSecret] = await Promise.all([
+    secretFor({ VERCEL: '1', VERCEL_DEPLOYMENT_ID: 'dpl_a' }),
+    secretFor({ VERCEL: '1', VERCEL_DEPLOYMENT_ID: 'dpl_a' }),
+    secretFor({ VERCEL: '1', VERCEL_DEPLOYMENT_ID: 'dpl_b' }),
+    secretFor({ VERCEL: '1', VERCEL_DEPLOYMENT_ID: 'dpl_a', DATABASE_URL: database }),
+    secretFor({ VERCEL: '1', VERCEL_DEPLOYMENT_ID: 'dpl_a', DATABASE_URL: database }),
+    secretFor({ VERCEL: '1', VERCEL_DEPLOYMENT_ID: 'dpl_a', JWT_SECRET: 'x'.repeat(40) }),
+  ]);
+
+  assert.equal(one, two);
+  assert.notEqual(one, nextDeploy);
+  // With a real database the predictable secret must never be used
+  assert.notEqual(hostedOne, one);
+  assert.notEqual(hostedOne, hostedTwo);
+  assert.equal(ownSecret, 'x'.repeat(40));
 });
