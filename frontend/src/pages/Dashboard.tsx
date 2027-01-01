@@ -1,49 +1,62 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Download } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest, downloadAuthenticatedFile } from '../api/client';
-import { DashboardMetrics } from '../types';
-import { 
-  CheckCircle2, 
-  AlertTriangle, 
-  Settings2, 
-  Save, 
-  FileText, 
-  Clock, 
-  Download, 
-  ShieldCheck,
-  Package
-} from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { CutEdge } from '../components/Cut';
+import { ToleranceFields } from '../components/ToleranceFields';
+import { Empty, ErrorNote, Loading, PageHead, SavedNote } from '../components/ui';
+import { formatMoney, humanize, plural } from '../lib/format';
+import { DashboardMetrics, Invoice } from '../types';
+import { WaitingTable } from './Approvals';
+
+const SHOWN = 6;
 
 export const Dashboard: React.FC = () => {
   const { user, updateOrganization } = useAuth();
   const org = user?.organization;
+  const currency = org?.currency || 'USD';
   const isAdmin = user?.role === 'admin';
 
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [recentLogs, setRecentLogs] = useState<any[]>([]);
+  const [waiting, setWaiting] = useState<Invoice[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [showDemoTips, setShowDemoTips] = useState(false);
 
   const [toleranceAmount, setToleranceAmount] = useState<number>(
-    org?.settings?.tolerance_amount ?? 1.00
+    org?.settings?.tolerance_amount ?? 1.0
   );
   const [tolerancePct, setTolerancePct] = useState<number>(
     org?.settings?.tolerance_percentage ?? 1.0
   );
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const loadDashboard = async () => {
     try {
-      const data = await apiRequest<{ metrics: DashboardMetrics; recentActivity: any[] }>('/dashboard/stats');
+      setLoadError(null);
+      const data = await apiRequest<{ metrics: DashboardMetrics; recentActivity: any[] }>(
+        '/dashboard/stats'
+      );
       setMetrics(data.metrics);
       setRecentLogs(data.recentActivity);
-    } catch (err) {
-      console.error(err);
+      const pending = await apiRequest<{ invoices: Invoice[] }>(
+        '/invoices?status=pending_approval'
+      );
+      setWaiting(pending.invoices);
+    } catch (err: any) {
+      setLoadError(err.message || 'Failed to load the dashboard');
     }
   };
 
   useEffect(() => {
     loadDashboard();
+    apiRequest<{ demoMode?: boolean }>('/health')
+      .then((res) => setShowDemoTips(Boolean(res.demoMode)))
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -59,6 +72,7 @@ export const Dashboard: React.FC = () => {
 
     setIsSaving(true);
     setSaveSuccess(false);
+    setSaveError(null);
 
     try {
       await updateOrganization({
@@ -69,272 +83,232 @@ export const Dashboard: React.FC = () => {
       });
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
-    } catch (err) {
-      console.error('Failed to update organization settings:', err);
+    } catch (err: any) {
+      setSaveError(err.message || 'Failed to save the limits');
     } finally {
       setIsSaving(false);
     }
   };
 
+  const approved = metrics?.approvedAmount ?? 0;
+
+  const handleExport = () => {
+    setExportError(null);
+    downloadAuthenticatedFile('/invoices/export/csv', 'approved_invoices.csv').catch((err) =>
+      setExportError(err.message || 'Failed to export CSV')
+    );
+  };
+
   return (
-    <div className="space-y-8">
-      {/* Header Banner */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center space-x-2 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md w-fit mb-2">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Accounts Payable Pipeline Online</span>
+    <div>
+      <PageHead
+        color="bill"
+        title="Still to sign off"
+        intro={`Hello ${user?.name || ''}. This is what ${org?.name || 'your organization'} owes and hasn’t approved yet.`}
+        cut={
+          metrics && {
+            value: metrics.pendingAmount,
+            figure: formatMoney(metrics.pendingAmount, currency),
+            caption:
+              metrics.pendingCount === 0
+                ? 'No open invoices'
+                : `in ${plural(metrics.pendingCount, 'open invoice')}`,
+          }
+        }
+        actions={
+          <>
+            <Link to="/approvals" className="btn btn-primary">
+              Go to approvals
+            </Link>
+            <Link to="/invoices" className="btn btn-clear">
+              All invoices
+            </Link>
+            <button type="button" onClick={handleExport} className="btn btn-clear">
+              <Download className="h-5 w-5" aria-hidden="true" />
+              Export approved (CSV)
+            </button>
+          </>
+        }
+      />
+
+      <div className="mt-3 space-y-10 px-3 sm:px-8 lg:px-0">
+        {(loadError || exportError) && (
+          <div className="space-y-3">
+            {exportError && <ErrorNote>{exportError}</ErrorNote>}
+            {loadError && <ErrorNote onRetry={loadDashboard}>{loadError}</ErrorNote>}
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            Welcome, {user?.name}
-          </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Organization: <span className="font-semibold text-slate-800">{org?.name}</span> • Operating Currency: <span className="font-semibold text-emerald-700">{org?.currency}</span>
-          </p>
-        </div>
+        )}
 
-        <div className="flex items-center space-x-3 self-start md:self-auto">
-          <button
-            type="button"
-            onClick={() =>
-              downloadAuthenticatedFile('/invoices/export/csv', 'approved_invoices.csv').catch((err) =>
-                console.error(err)
-              )
-            }
-            className="inline-flex items-center space-x-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition-colors"
-          >
-            <Download className="w-4 h-4 text-slate-500" />
-            <span>Export CSV</span>
-          </button>
-          <Link
-            to="/settings"
-            className="inline-flex items-center space-x-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition-colors"
-          >
-            <Settings2 className="w-4 h-4 text-emerald-600" />
-            <span>AI Key / Demo Mode</span>
-          </Link>
-          <Link
-            to="/invoices"
-            className="inline-flex items-center space-x-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors"
-          >
-            <FileText className="w-4 h-4" />
-            <span>View Invoices</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* KPI Financial Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Pending Amount */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Pending Approval</span>
-            <Clock className="w-4 h-4 text-amber-500" />
-          </div>
-          <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-mono">
-              ${metrics?.pendingAmount.toFixed(2) || '0.00'}
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              {metrics?.pendingCount || 0} invoice(s) awaiting signoff
-            </p>
-          </div>
-        </div>
-
-        {/* Flagged Mismatches */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">PO Mismatches</span>
-            <AlertTriangle className="w-4 h-4 text-red-500" />
-          </div>
-          <div className="mt-3">
-            <div className="text-2xl font-bold text-red-600 font-mono">
-              {metrics?.mismatchedCount || 0}
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Quantity or price variances flagged
-            </p>
-          </div>
-        </div>
-
-        {/* Approved Amount */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Approved</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-          </div>
-          <div className="mt-3">
-            <div className="text-2xl font-bold text-emerald-700 font-mono">
-              ${metrics?.approvedAmount.toFixed(2) || '0.00'}
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              {metrics?.approvedCount || 0} approved for accounting export
-            </p>
-          </div>
-        </div>
-
-        {/* Active POs & Suppliers */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Suppliers & POs</span>
-            <Package className="w-4 h-4 text-blue-500" />
-          </div>
-          <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-mono">
-              {metrics?.suppliersCount || 0} / {metrics?.poCount || 0}
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Authorized vendors & active POs
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Interactive Testing Quick Links Card */}
-      <div className="bg-gradient-to-r from-emerald-50 to-slate-50 p-6 rounded-xl border border-emerald-200">
-        <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-2">
-          🧪 Ready to test real accounts payable workflows:
-        </h3>
-        <p className="text-xs text-slate-600 mb-4">
-          Two realistic supplier invoices are pre-seeded in the database to test the matching engine and multi-tier approval workflow immediately:
-        </p>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Link
-            to="/invoices"
-            className="p-4 bg-white rounded-lg border border-emerald-300 shadow-sm hover:border-emerald-500 transition-colors block"
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-xs font-bold text-emerald-800">INV-2026-001 (Clean 3-Way Match)</span>
-              <span className="text-[10px] uppercase font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">Passed</span>
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Matches PO-2026-001 & Goods Receipt GR-2026-001 for 4 executive chairs. Inspect and click <b>Approve</b>.
-            </p>
-          </Link>
-
-          <Link
-            to="/invoices"
-            className="p-4 bg-white rounded-lg border border-red-300 shadow-sm hover:border-red-500 transition-colors block"
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-xs font-bold text-red-800">INV-2026-002 (Quantity Mismatch)</span>
-              <span className="text-[10px] uppercase font-bold bg-red-100 text-red-800 px-2 py-0.5 rounded">Mismatch</span>
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Billed for 15 steel bolts, but PO-2026-002 only authorized 10 bolts. See explicit diagnostic reasons and test <b>Reject with comment</b>.
-            </p>
-          </Link>
-        </div>
-      </div>
-
-      {/* Tolerance Configuration & Role Matrix */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Organization Matching Tolerances Configuration */}
-        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-          <div className="flex items-center space-x-2.5 mb-4">
-            <Settings2 className="w-5 h-5 text-emerald-600" />
-            <h2 className="text-lg font-bold text-slate-900">AP Matching Tolerances</h2>
-          </div>
-          <p className="text-xs text-slate-500 mb-6">
-            Configure acceptable rounding and variance thresholds between invoice totals and purchase order lines to prevent false-positive rejections.
-          </p>
-
-          <form onSubmit={handleSaveSettings} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                Fixed Dollar Tolerance (±{org?.currency})
-              </label>
-              <div className="relative rounded-md shadow-sm">
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  disabled={!isAdmin}
-                  value={toleranceAmount}
-                  onChange={(e) => setToleranceAmount(parseFloat(e.target.value) || 0)}
-                  className="block w-full py-2 px-3 text-sm border border-slate-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 disabled:bg-slate-100 disabled:text-slate-500"
-                />
-              </div>
-              <span className="text-[11px] text-slate-500 mt-1 block">
-                Allow variances up to this fixed amount (e.g. $1.00 for tax/shipping differences).
-              </span>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                Percentage Variance Tolerance (±%)
-              </label>
-              <div className="relative rounded-md shadow-sm">
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  max="100"
-                  disabled={!isAdmin}
-                  value={tolerancePct}
-                  onChange={(e) => setTolerancePct(parseFloat(e.target.value) || 0)}
-                  className="block w-full py-2 px-3 text-sm border border-slate-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 disabled:bg-slate-100 disabled:text-slate-500"
-                />
-              </div>
-              <span className="text-[11px] text-slate-500 mt-1 block">
-                Allow variances up to this percentage threshold (e.g. 1.0%).
-              </span>
-            </div>
-
-            {isAdmin ? (
-              <div className="pt-2 flex items-center space-x-3">
-                <button
-                  type="submit"
-                  disabled={isSaving}
-                  className="inline-flex items-center space-x-1.5 px-4 py-2 border border-transparent rounded-lg shadow-sm text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 transition-colors"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{isSaving ? 'Saving...' : 'Save Settings'}</span>
-                </button>
-                {saveSuccess && (
-                  <span className="text-xs text-emerald-600 font-semibold flex items-center">
-                    <CheckCircle2 className="w-4 h-4 mr-1 inline" /> Settings updated
-                  </span>
-                )}
-              </div>
+        <div className="grid grid-cols-1 items-start gap-10 xl:grid-cols-[minmax(0,1fr)_290px] xl:gap-8">
+          <section aria-labelledby="waiting-title">
+            <h2 id="waiting-title" className="h2 mb-3">
+              Next to review
+            </h2>
+            {!waiting ? (
+              !loadError && <Loading label="Fetching what is waiting…" />
+            ) : waiting.length === 0 ? (
+              <Empty
+                title="Nothing is waiting"
+                action={
+                  <Link to="/invoices" className="btn btn-primary">
+                    Add an invoice
+                  </Link>
+                }
+              >
+                New invoices show up here once they’ve been read and matched.
+              </Empty>
             ) : (
-              <p className="text-xs text-slate-400 italic pt-2">
-                Only Admin users can modify organization matching tolerances.
-              </p>
+              <>
+                <WaitingTable invoices={waiting.slice(0, SHOWN)} />
+                {waiting.length > SHOWN && (
+                  <Link
+                    to="/approvals"
+                    className="mt-3 inline-flex min-h-[44px] items-center text-base font-bold underline underline-offset-4"
+                  >
+                    See all {waiting.length} waiting
+                  </Link>
+                )}
+              </>
             )}
-          </form>
+
+            {showDemoTips && (
+              <div className="mt-4 border-2 border-dashed border-rule px-5 py-4">
+                <h3 className="text-base font-bold">New here? Two invoices to try</h3>
+                <p className="mt-1 max-w-[68ch] text-base text-ink-muted">
+                  INV-2026-001 fits its order, so open it and approve it. INV-2026-002 bills 15
+                  steel bolts when only 10 were ordered, so open it, see what sticks out, and
+                  reject it with a comment.
+                </p>
+              </div>
+            )}
+          </section>
+
+          {/* Three pieces, each cut by its own number */}
+          <section aria-label="At a glance" className="sm:max-xl:grid sm:max-xl:grid-cols-3">
+            <div className="bg-order px-5 pb-3 pt-5 text-white">
+              <h2 className="text-base font-bold">Approved</h2>
+              <p className="num mt-1 text-[28px] font-bold leading-tight">
+                {metrics ? formatMoney(metrics.approvedAmount, currency) : '…'}
+              </p>
+              <p className="text-[15px]">
+                {metrics ? `${plural(metrics.approvedCount, 'invoice')}, ready to export` : ' '}
+              </p>
+            </div>
+            <div className="relative bg-misfit text-white">
+              {approved > 0 && (
+                <CutEdge
+                  value={approved}
+                  color="order"
+                  height={24}
+                  maxScale={1.8}
+                  inset={20}
+                  className="sm:max-xl:hidden"
+                />
+              )}
+              <Link
+                to="/invoices"
+                className={`block px-5 pb-5 sm:max-xl:pt-5 ${approved > 0 ? 'pt-2' : 'pt-5'}`}
+              >
+                <h2 className="text-base font-bold">Don’t fit their order</h2>
+                <p className="num mt-1 text-[28px] font-bold leading-tight">
+                  {metrics ? metrics.mismatchedCount : '…'}
+                </p>
+                <p className="text-[15px]">
+                  {metrics
+                    ? `of ${plural(metrics.totalInvoices, 'invoice')}, ${metrics.rejectedCount} rejected`
+                    : ' '}
+                </p>
+              </Link>
+            </div>
+            <div className="bg-receipt px-5 pb-5 pt-4">
+              <h2 className="text-base font-bold">On the books</h2>
+              <p className="mt-1 flex flex-wrap gap-x-5 text-lg font-bold">
+                <Link to="/suppliers" className="underline underline-offset-4">
+                  {metrics ? plural(metrics.suppliersCount, 'supplier') : '…'}
+                </Link>
+                <Link to="/purchase-orders" className="underline underline-offset-4">
+                  {metrics ? plural(metrics.poCount, 'order') : '…'}
+                </Link>
+              </p>
+            </div>
+          </section>
         </div>
 
-        {/* Audit Trail Activity */}
-        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-          <div className="flex items-center space-x-2.5 mb-4">
-            <ShieldCheck className="w-5 h-5 text-emerald-600" />
-            <h2 className="text-lg font-bold text-slate-900">Recent Audit Trail</h2>
-          </div>
-          <p className="text-xs text-slate-500 mb-4">
-            Immutable log of all user actions and invoice status transitions:
-          </p>
-
-          {recentLogs.length === 0 ? (
-            <p className="text-xs text-slate-400 italic">No activity recorded yet.</p>
-          ) : (
-            <div className="space-y-2.5">
-              {recentLogs.map((log) => (
-                <div key={log.id} className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-xs flex justify-between items-center">
-                  <div>
-                    <span className="font-semibold text-slate-800">{log.action.replace('_', ' ')}</span>
-                    <span className="text-slate-500 text-[11px] block">
-                      {log.user ? `${log.user.name} (${log.user.role})` : 'System'}
-                    </span>
-                  </div>
-                  <span className="text-[10px] text-slate-400">
-                    {new Date(log.createdAt).toLocaleTimeString()}
-                  </span>
+        <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-2 lg:gap-8">
+          <section aria-labelledby="slack-title" className="sheet">
+            <h2 id="slack-title" className="h2">
+              How loose a fit is allowed
+            </h2>
+            <p className="mt-2 text-base text-ink-muted">
+              Small gaps come from rounding, tax and shipping. Inside these limits an invoice still
+              counts as a fit.
+            </p>
+            <form onSubmit={handleSaveSettings} className="mt-5 space-y-5">
+              <ToleranceFields
+                idPrefix="dash-tolerance"
+                currency={currency}
+                amount={toleranceAmount}
+                percentage={tolerancePct}
+                disabled={!isAdmin}
+                onAmount={setToleranceAmount}
+                onPercentage={setTolerancePct}
+              />
+              {saveError && <ErrorNote>{saveError}</ErrorNote>}
+              {isAdmin ? (
+                <div className="flex flex-wrap items-center gap-4">
+                  <button type="submit" disabled={isSaving} className="btn btn-primary">
+                    {isSaving ? 'Saving…' : 'Save limits'}
+                  </button>
+                  {saveSuccess && <SavedNote>Limits saved</SavedNote>}
                 </div>
-              ))}
-            </div>
-          )}
+              ) : (
+                <p className="text-[15px] text-ink-muted">Only an admin can change these.</p>
+              )}
+            </form>
+          </section>
+
+          <section aria-labelledby="trail-title" className="sheet">
+            <h2 id="trail-title" className="h2">
+              Audit trail
+            </h2>
+            <p className="mt-2 text-base text-ink-muted">
+              Every step is recorded and can’t be edited.
+            </p>
+            {recentLogs.length === 0 ? (
+              <p className="mt-5 text-base">
+                {metrics ? 'Nothing has happened yet.' : loadError ? 'Not loaded.' : 'Loading…'}
+              </p>
+            ) : (
+              <ol className="mt-5 border-l-[10px] border-ink">
+                {recentLogs.map((log) => (
+                  <li
+                    key={log.id}
+                    className="relative flex flex-wrap items-baseline justify-between gap-x-4 py-2.5 pl-4"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="absolute -left-[8px] top-[13px] h-3.5 w-2 bg-white"
+                      style={{ clipPath: 'polygon(100% 0, 0 50%, 100% 100%)' }}
+                    />
+                    <span className="min-w-0">
+                      <span className="font-bold">{humanize(log.action)}</span>
+                      <span className="block text-sm text-ink-muted">
+                        {log.user ? `${log.user.name} (${log.user.role})` : 'System'}
+                      </span>
+                    </span>
+                    <time dateTime={log.createdAt} className="num text-sm text-ink-muted">
+                      {new Date(log.createdAt).toLocaleString(undefined, {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      })}
+                    </time>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
         </div>
       </div>
     </div>
