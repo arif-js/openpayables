@@ -813,7 +813,7 @@ test('12. The public playground signs the same sessions on every instance, and n
     }
     const { stdout } = await run(
       process.execPath,
-      ['--import', 'tsx', '-e', "import('./src/config.ts').then((m) => console.log('secret=' + m.config.jwtSecret))"],
+      ['--import', 'tsx', '-e', "import('./src/config.ts').then((m) => console.log('secret=' + (m.config ?? m.default.config).jwtSecret))"],
       { env, cwd: new URL('..', import.meta.url) }
     );
     return stdout.match(/secret=(.*)/)![1];
