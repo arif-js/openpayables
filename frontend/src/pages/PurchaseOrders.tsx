@@ -258,10 +258,12 @@ export const PurchaseOrders: React.FC = () => {
                   <table role="table" className="tbl tbl-slips !border-spacing-0 lg:table-fixed">
                     <thead role="rowgroup">
                       <tr role="row">
-                        <th scope="col" className="w-[40%] sm:!pl-5">
+                        <th scope="col" className="w-[34%] sm:!pl-5">
                           Item
                         </th>
-                        <th scope="col">Received</th>
+                        <th scope="col" className="w-[32%]">
+                          Received
+                        </th>
                         <th scope="col" className="text-right">
                           Each
                         </th>
