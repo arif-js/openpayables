@@ -1,5 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
   AI_PRESET_DEFAULTS,
@@ -9,10 +8,24 @@ import {
   getClientAiSettings,
   saveClientAiSettings,
 } from '../api/client';
-import { ToleranceFields } from '../components/ToleranceFields';
-import { ErrorNote, SavedNote, Tag } from '../components/ui';
-import { formatMoney } from '../lib/format';
 import { ApprovalRuleItem, ServerAiStatus, TeamMember, UserRole } from '../types';
+import {
+  Sparkles,
+  KeyRound,
+  ShieldCheck,
+  CheckCircle2,
+  AlertTriangle,
+  Eye,
+  EyeOff,
+  Trash2,
+  Zap,
+  Server,
+  Settings2,
+  Save,
+  Users,
+  GitBranch,
+  Plus,
+} from 'lucide-react';
 
 type SettingsTab = 'ai' | 'organization' | 'rules' | 'team';
 
@@ -58,8 +71,6 @@ export const Settings: React.FC = () => {
     stepOrder: 1,
   });
 
-  const [listError, setListError] = useState<string | null>(null);
-
   // 4. Team Members state
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [memberError, setMemberError] = useState<string | null>(null);
@@ -72,15 +83,14 @@ export const Settings: React.FC = () => {
 
   const loadRulesAndMembers = async () => {
     try {
-      setListError(null);
       const [rulesRes, membersRes] = await Promise.all([
         apiRequest<{ rules: ApprovalRuleItem[] }>('/organization/approval-rules'),
         apiRequest<{ members: TeamMember[] }>('/organization/members'),
       ]);
       setRules(rulesRes.rules);
       setMembers(membersRes.members);
-    } catch (err: any) {
-      setListError(err.message || 'Failed to load the rules and the team');
+    } catch {
+      // ignore initial error
     }
   };
 
@@ -288,153 +298,155 @@ export const Settings: React.FC = () => {
     }
   };
 
-  const tabs: Array<{ id: SettingsTab; label: string }> = [
-    { id: 'ai', label: 'Reading invoices' },
-    { id: 'organization', label: 'Organization and limits' },
-    { id: 'rules', label: 'Approval rules' },
-    { id: 'team', label: 'Team' },
-  ];
-
-  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const handleTabKey = (e: React.KeyboardEvent) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    const index = tabs.findIndex((t) => t.id === activeTab);
-    const next = tabs[(index + step + tabs.length) % tabs.length];
-    setActiveTab(next.id);
-    tabRefs.current[next.id]?.focus();
-  };
-
-  const orgCurrency = org?.currency || 'USD';
-
-  const modes: Array<{
-    id: string;
-    selected: boolean;
-    onSelect: () => void;
-    title: string;
-    tag: string;
-    text: string;
-  }> = [
-    {
-      id: 'demo',
-      selected: aiMode === 'demo',
-      onSelect: () => handleSelectMode('demo'),
-      title: 'Demo reader',
-      tag: 'No key needed',
-      text: 'Reads the samples and standard PDFs by fixed rules. Nothing to set up and nothing to pay.',
-    },
-    {
-      id: 'byok',
-      selected: isByokProvider,
-      onSelect: () => handleSelectMode(isByokProvider ? aiMode : 'gemini'),
-      title: 'Your own AI key',
-      tag: 'PDFs and photos',
-      text: 'Gemini, OpenAI, Groq, DeepSeek or OpenRouter reads real PDFs and scanned images.',
-    },
-    {
-      id: 'server',
-      selected: aiMode === 'server_default',
-      onSelect: () => handleSelectMode('server_default'),
-      title: 'This server’s setup',
-      tag: serverAiStatus?.effectiveServerMode || 'env',
-      text: 'Whatever the server’s .env file names, such as a local Ollama model or a team key.',
-    },
+  const tabs: Array<{ id: SettingsTab; label: string; icon: React.ComponentType<any> }> = [
+    { id: 'ai', label: 'AI & BYOK Key', icon: Sparkles },
+    { id: 'organization', label: 'Matching Tolerances', icon: Settings2 },
+    { id: 'rules', label: 'Approval Rules', icon: GitBranch },
+    { id: 'team', label: 'Team & Roles', icon: Users },
   ];
 
   return (
-    <div>
-      <header className="px-5 pt-6 sm:px-8 sm:pt-8 lg:px-0 lg:pt-4">
-        <h1 className="font-display text-[40px] font-bold leading-[0.95] sm:text-[56px]">
-          AI and settings
-        </h1>
-        <p className="mt-2 max-w-[60ch] text-base">
-          How invoices are read, how loose a fit may be, and who signs what.
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Workspace &amp; AI Settings</h1>
+        <p className="text-sm text-slate-500 mt-1">
+          Configure AI extraction (Demo Mode, BYOK, or Self-Hosted Ollama), PO tolerances, approval tiers, and team roles.
         </p>
-      </header>
+      </div>
 
-      {/* Tabs: the open one is joined to the sheet below */}
-      <div
-        role="tablist"
-        aria-label="Settings"
-        onKeyDown={handleTabKey}
-        className="mt-6 flex gap-[3px] overflow-x-auto px-3 pt-1 sm:px-8 lg:px-0"
-      >
+      {/* Section Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
         {tabs.map((t) => {
+          const Icon = t.icon;
           const isCurrent = activeTab === t.id;
           return (
             <button
               key={t.id}
-              ref={(el) => {
-                tabRefs.current[t.id] = el;
-              }}
-              id={`tab-${t.id}`}
-              role="tab"
               type="button"
-              aria-selected={isCurrent}
-              aria-controls="settings-panel"
-              tabIndex={isCurrent ? 0 : -1}
               onClick={() => setActiveTab(t.id)}
-              className={`min-h-[48px] flex-none whitespace-nowrap px-4 text-[15px] font-bold transition-colors focus-visible:!-outline-offset-4 sm:px-5 ${
-                isCurrent ? 'bg-white text-ink' : 'bg-[#d6d0e2] text-ink hover:bg-[#e3deed]'
+              className={`inline-flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                isCurrent
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
               }`}
             >
-              {t.label}
+              <Icon className="w-4 h-4" />
+              <span>{t.label}</span>
             </button>
           );
         })}
       </div>
 
-      <div
-        id="settings-panel"
-        role="tabpanel"
-        aria-labelledby={`tab-${activeTab}`}
-        className="mx-3 sm:mx-8 lg:mx-0"
-      >
-        {activeTab === 'ai' && (
-          <form onSubmit={handleSaveAiSettings} className="sheet space-y-6">
+      {/* TAB 1: AI Provider & BYOK Configuration */}
+      {activeTab === 'ai' && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6">
+          <div className="flex items-center space-x-2.5 pb-4 border-b border-slate-100">
+            <Sparkles className="w-5 h-5 text-emerald-600" />
             <div>
-              <h2 className="h2">How invoices are read</h2>
-              <p className="mt-2 max-w-[68ch] text-base text-ink-muted">
-                Pick what turns a PDF or a photo into numbers that can be held against an order.
+              <h2 className="text-lg font-bold text-slate-900">
+                Invoice AI Extraction Engine (Demo or BYOK)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Supports PDF OCR text extraction and Multimodal Vision OCR for scanned PNG/JPG/WEBP invoices.
               </p>
             </div>
+          </div>
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              {modes.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  aria-pressed={m.selected}
-                  onClick={m.onSelect}
-                  className={`flex flex-col items-start gap-2 px-4 py-4 text-left transition-colors ${
-                    m.selected
-                      ? 'bg-bill text-ink'
-                      : 'bg-white ring-2 ring-inset ring-rule hover:bg-bill-soft'
-                  }`}
-                >
-                  <span className="text-lg font-bold leading-tight">{m.title}</span>
-                  <span className="text-[15px] leading-snug">{m.text}</span>
-                  <span className="mt-auto flex flex-wrap items-center gap-2 pt-1 text-sm font-bold">
-                    {m.tag}
-                    {m.selected && <Tag tone="bg-ink text-white">Selected</Tag>}
+          <div className="p-3.5 rounded-lg bg-emerald-50/70 border border-emerald-200 flex items-start space-x-3 text-xs text-emerald-900">
+            <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold">Browser-Only Key Storage:</span> Your API key is stored only in your browser&apos;s{' '}
+              <code className="bg-emerald-100 px-1 py-0.5 rounded font-mono text-[11px]">
+                localStorage
+              </code>{' '}
+              and transmitted over HTTPS per extraction request. It is{' '}
+              <span className="font-semibold">never saved to the server database</span>.
+            </div>
+          </div>
+
+          <form onSubmit={handleSaveAiSettings} className="space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <button
+                type="button"
+                onClick={() => handleSelectMode('demo')}
+                className={`p-4 rounded-xl border text-left transition-all ${
+                  aiMode === 'demo'
+                    ? 'border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600'
+                    : 'border-slate-200 hover:border-slate-300 bg-white'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 flex items-center space-x-1">
+                    <Zap className="w-3.5 h-3.5" />
+                    <span>Instant Demo Mode</span>
                   </span>
-                </button>
-              ))}
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                    No Key Needed
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600">
+                  Deterministic heuristic parser for trying sample &amp; standard PDFs with zero setup or API costs.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectMode(isByokProvider ? aiMode : 'gemini')}
+                className={`p-4 rounded-xl border text-left transition-all ${
+                  isByokProvider
+                    ? 'border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600'
+                    : 'border-slate-200 hover:border-slate-300 bg-white'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center space-x-1">
+                    <KeyRound className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Bring Your Own Key</span>
+                  </span>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-100 text-blue-800">
+                    PDF + Vision
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600">
+                  Use your own Gemini, OpenAI, Groq, DeepSeek, or OpenRouter API key to extract real PDFs &amp; images.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectMode('server_default')}
+                className={`p-4 rounded-xl border text-left transition-all ${
+                  aiMode === 'server_default'
+                    ? 'border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600'
+                    : 'border-slate-200 hover:border-slate-300 bg-white'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center space-x-1">
+                    <Server className="w-3.5 h-3.5 text-slate-600" />
+                    <span>Self-Hosted Server</span>
+                  </span>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                    {serverAiStatus?.effectiveServerMode || 'env'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600">
+                  Use the backend&apos;s <code className="font-mono text-[11px]">.env</code> provider (local Ollama or team API key).
+                </p>
+              </button>
             </div>
 
             {isByokProvider && (
-              <div className="space-y-4 bg-ground p-4 sm:p-5">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="label" htmlFor="ai-provider">
-                      Provider
+                    <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                      AI Provider
                     </label>
                     <select
-                      id="ai-provider"
                       value={aiMode}
                       onChange={(e) => handleSelectMode(e.target.value as AiProviderMode)}
-                      className="field"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
                     >
                       {Object.entries(AI_PRESET_DEFAULTS).map(([key, meta]) => (
                         <option key={key} value={key}>
@@ -442,127 +454,170 @@ export const Settings: React.FC = () => {
                         </option>
                       ))}
                     </select>
-                    <p className="hint">{AI_PRESET_DEFAULTS[aiMode].docsHint}</p>
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      {AI_PRESET_DEFAULTS[aiMode].docsHint}
+                    </p>
                   </div>
+
                   <div>
-                    <label className="label" htmlFor="ai-model">
-                      Model
+                    <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                      Model Name
                     </label>
                     <input
-                      id="ai-model"
                       type="text"
                       value={model}
                       onChange={(e) => setModel(e.target.value)}
                       placeholder={AI_PRESET_DEFAULTS[aiMode].defaultModel}
-                      className="field"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono bg-white"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="label" htmlFor="ai-key">
-                    API key
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    Your API Key
                   </label>
-                  <div className="flex flex-wrap gap-2">
-                    <div className="relative min-w-0 flex-1 basis-56">
+                  <div className="flex items-center space-x-2">
+                    <div className="relative flex-1">
                       <input
-                        id="ai-key"
                         type={showKey ? 'text' : 'password'}
                         value={apiKey}
                         onChange={(e) => setApiKey(e.target.value)}
                         placeholder={AI_PRESET_DEFAULTS[aiMode].placeholderKey}
                         autoComplete="off"
                         spellCheck={false}
-                        aria-describedby="ai-key-hint"
-                        className="field pr-12"
+                        className="w-full pl-3 pr-10 py-2 border border-slate-300 rounded-lg text-sm font-mono bg-white"
                       />
                       <button
                         type="button"
                         onClick={() => setShowKey(!showKey)}
-                        aria-label={showKey ? 'Hide the key' : 'Show the key'}
-                        className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center text-ink-muted hover:text-ink"
+                        className="absolute inset-y-0 right-0 px-3 text-slate-400 hover:text-slate-600"
                       >
-                        {showKey ? (
-                          <EyeOff className="h-5 w-5" aria-hidden="true" />
-                        ) : (
-                          <Eye className="h-5 w-5" aria-hidden="true" />
-                        )}
+                        {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
+
                     <button
                       type="button"
                       onClick={handleTestKey}
                       disabled={isTestingKey || !apiKey.trim()}
-                      className="btn btn-plain"
+                      className="px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-semibold rounded-lg disabled:opacity-50 transition-colors whitespace-nowrap"
                     >
-                      {isTestingKey ? 'Testing…' : 'Test and save key'}
+                      {isTestingKey ? 'Testing...' : 'Test Key'}
                     </button>
                   </div>
-                  <p id="ai-key-hint" className="hint">
-                    The key stays in this browser. It is sent along with each invoice you read and
-                    is never saved on the server.
-                  </p>
                 </div>
 
-                {testResult &&
-                  (testResult.ok ? (
-                    <p role="status" className="bg-order-soft px-4 py-3 text-[15px] text-order">
-                      {testResult.message}
-                    </p>
-                  ) : (
-                    <ErrorNote>{testResult.message}</ErrorNote>
-                  ))}
+                {testResult && (
+                  <div
+                    className={`p-3 rounded-lg border text-xs flex items-start space-x-2 ${
+                      testResult.ok
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-red-50 border-red-200 text-red-800'
+                    }`}
+                  >
+                    {testResult.ok ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertTriangle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
+                    )}
+                    <span>{testResult.message}</span>
+                  </div>
+                )}
               </div>
             )}
 
             {aiMode === 'server_default' && serverAiStatus && (
-              <p className="bg-ground px-4 py-3 text-base">
-                This server uses <strong>{serverAiStatus.effectiveServerMode}</strong>, model{' '}
-                <strong className="break-words">{serverAiStatus.serverModel}</strong>.
-              </p>
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1">
+                <div>
+                  <span className="font-semibold">Detected Server Default:</span>{' '}
+                  <code className="font-mono bg-white px-1.5 py-0.5 rounded border border-slate-200">
+                    {serverAiStatus.effectiveServerMode} ({serverAiStatus.serverModel})
+                  </code>
+                </div>
+              </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="submit" className="btn btn-primary">
-                Save choice
-              </button>
-              {(apiKey || aiMode !== 'demo') && (
-                <button type="button" onClick={handleClearKey} className="btn btn-plain">
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  Clear key and go back to demo
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <div className="flex items-center space-x-3">
+                <button
+                  type="submit"
+                  className="inline-flex items-center space-x-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>Save AI Preferences</span>
                 </button>
+
+                {(apiKey || aiMode !== 'demo') && (
+                  <button
+                    type="button"
+                    onClick={handleClearKey}
+                    className="inline-flex items-center space-x-1 px-3 py-2 border border-slate-300 hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-slate-600 text-xs font-semibold rounded-lg transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Clear Key &amp; Reset to Demo</span>
+                  </button>
+                )}
+              </div>
+
+              {aiSavedMsg && (
+                <span className="text-xs font-semibold text-emerald-700 flex items-center space-x-1">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{aiSavedMsg}</span>
+                </span>
               )}
-              {aiSavedMsg && <SavedNote>{aiSavedMsg}</SavedNote>}
             </div>
           </form>
-        )}
+        </div>
+      )}
 
-        {activeTab === 'organization' && (
-          <form onSubmit={handleSaveOrg} className="sheet space-y-6">
-            <h2 className="h2">Organization and limits</h2>
+      {/* TAB 2: Organization & Matching Tolerances */}
+      {activeTab === 'organization' && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6">
+          <div>
+            <div className="flex items-center space-x-2.5 mb-1">
+              <Settings2 className="w-5 h-5 text-emerald-600" />
+              <h2 className="text-lg font-bold text-slate-900">
+                Organization &amp; Matching Tolerances
+              </h2>
+            </div>
+            <p className="text-xs text-slate-500">
+              Configure your organization identity, base currency, and 2-way/3-way PO variance thresholds.
+            </p>
+          </div>
 
-            {orgError && <ErrorNote>{orgError}</ErrorNote>}
+          <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600">
+            <span className="font-semibold text-slate-800">Organization ID (for Inbound Email Webhook):</span>{' '}
+            <code className="font-mono bg-white px-2 py-0.5 rounded border border-slate-200 select-all">
+              {org?.id}
+            </code>
+          </div>
 
-            <div className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_160px]">
+          <form onSubmit={handleSaveOrg} className="space-y-4 max-w-2xl">
+            {orgError && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
+                {orgError}
+              </div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="label" htmlFor="org-name">
-                  Organization name
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  Organization Name
                 </label>
                 <input
-                  id="org-name"
                   type="text"
                   disabled={!isAdmin}
                   value={orgName}
                   onChange={(e) => setOrgName(e.target.value)}
-                  className="field"
+                  className="w-full py-2 px-3 text-sm border border-slate-300 rounded-lg disabled:bg-slate-100"
                 />
               </div>
+
               <div>
-                <label className="label" htmlFor="org-currency">
-                  Currency code
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  Operating Currency (ISO)
                 </label>
                 <input
-                  id="org-currency"
                   type="text"
                   minLength={3}
                   maxLength={3}
@@ -570,380 +625,359 @@ export const Settings: React.FC = () => {
                   disabled={!isAdmin}
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-                  className="field uppercase"
+                  className="w-full py-2 px-3 text-sm font-mono uppercase border border-slate-300 rounded-lg disabled:bg-slate-100"
                 />
               </div>
             </div>
 
-            <div className="max-w-3xl">
-              <h3 className="text-lg font-bold">How loose a fit is allowed</h3>
-              <div className="mt-3">
-                <ToleranceFields
-                  idPrefix="org-tolerance"
-                  currency={currency}
-                  amount={toleranceAmount}
-                  percentage={tolerancePct}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  Fixed Amount Tolerance (±{currency})
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
                   disabled={!isAdmin}
-                  onAmount={setToleranceAmount}
-                  onPercentage={setTolerancePct}
+                  value={toleranceAmount}
+                  onChange={(e) => setToleranceAmount(parseFloat(e.target.value) || 0)}
+                  className="w-full py-2 px-3 text-sm border border-slate-300 rounded-lg disabled:bg-slate-100"
                 />
               </div>
-            </div>
 
-            <div className="max-w-3xl bg-ground px-4 py-3">
-              <h3 className="text-[15px] font-bold">Organization ID for the inbound email webhook</h3>
-              <code className="mt-1 block select-all break-all font-mono text-sm">{org?.id}</code>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  Percentage Variance Tolerance (±%)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="100"
+                  disabled={!isAdmin}
+                  value={tolerancePct}
+                  onChange={(e) => setTolerancePct(parseFloat(e.target.value) || 0)}
+                  className="w-full py-2 px-3 text-sm border border-slate-300 rounded-lg disabled:bg-slate-100"
+                />
+              </div>
             </div>
 
             {isAdmin ? (
-              <div className="flex flex-wrap items-center gap-4">
-                <button type="submit" disabled={isSavingOrg} className="btn btn-primary">
-                  {isSavingOrg ? 'Saving…' : 'Save organization'}
+              <div className="pt-2 flex items-center space-x-3">
+                <button
+                  type="submit"
+                  disabled={isSavingOrg}
+                  className="inline-flex items-center space-x-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm disabled:opacity-50 transition-colors"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{isSavingOrg ? 'Saving...' : 'Save Organization Settings'}</span>
                 </button>
-                {orgSaveSuccess && <SavedNote>Organization saved</SavedNote>}
+                {orgSaveSuccess && (
+                  <span className="text-xs text-emerald-600 font-semibold flex items-center">
+                    <CheckCircle2 className="w-4 h-4 mr-1" /> Saved
+                  </span>
+                )}
               </div>
             ) : (
-              <p className="text-[15px] text-ink-muted">Only an admin can change these.</p>
+              <p className="text-xs text-slate-400 italic pt-2">
+                Only Admin users can modify organization settings.
+              </p>
             )}
           </form>
-        )}
+        </div>
+      )}
 
-        {activeTab === 'rules' && (
-          <div className="sheet space-y-6">
-            <div>
-              <h2 className="h2">Approval rules</h2>
-              <p className="mt-2 max-w-[68ch] text-base text-ink-muted">
-                The total decides who signs. When several rules cover an amount, they are signed in
-                step order.
-              </p>
+      {/* TAB 3: Custom Approval Rules */}
+      {activeTab === 'rules' && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6">
+          <div>
+            <div className="flex items-center space-x-2.5 mb-1">
+              <GitBranch className="w-5 h-5 text-emerald-600" />
+              <h2 className="text-lg font-bold text-slate-900">
+                Multi-Tier Approval Threshold Rules
+              </h2>
             </div>
+            <p className="text-xs text-slate-500">
+              Define which role (<code className="font-mono">approver</code> or{' '}
+              <code className="font-mono">admin</code>) must sign off based on invoice total amount. Multiple matching tiers execute sequentially by step order.
+            </p>
+          </div>
 
-            {listError && <ErrorNote onRetry={loadRulesAndMembers}>{listError}</ErrorNote>}
-            {ruleError && <ErrorNote>{ruleError}</ErrorNote>}
-            {!listError && rules.length === 0 && (
-              <p className="bg-ground px-4 py-3 text-base">
-                No rules yet. Two standard ones are added when the first invoice comes in.
-              </p>
-            )}
+          {ruleError && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
+              {ruleError}
+            </div>
+          )}
 
-            {rules.length > 0 && (
-              <table role="table" className="tbl tbl-slips tbl-on-sheet">
-                <thead role="rowgroup">
-                  <tr role="row">
-                    <th scope="col">Step</th>
-                    <th scope="col">Rule</th>
-                    <th scope="col">Invoice total</th>
-                    <th scope="col">Signed by</th>
-                    <th scope="col">On or off</th>
+          <div className="border border-slate-200 rounded-xl overflow-hidden">
+            <table className="min-w-full divide-y divide-slate-200 text-xs">
+              <thead className="bg-slate-50 text-slate-600 font-semibold uppercase">
+                <tr>
+                  <th className="px-4 py-3 text-left">Step</th>
+                  <th className="px-4 py-3 text-left">Rule Name</th>
+                  <th className="px-4 py-3 text-right">Min Amount</th>
+                  <th className="px-4 py-3 text-right">Max Amount</th>
+                  <th className="px-4 py-3 text-center">Required Role</th>
+                  <th className="px-4 py-3 text-center">Status</th>
+                  {isAdmin && <th className="px-4 py-3 text-right">Action</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 bg-white">
+                {rules.map((r) => (
+                  <tr key={r.id}>
+                    <td className="px-4 py-3 font-mono font-bold text-slate-700">#{r.stepOrder}</td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">{r.name}</td>
+                    <td className="px-4 py-3 text-right font-mono">${r.minAmount.toFixed(2)}</td>
+                    <td className="px-4 py-3 text-right font-mono">
+                      {r.maxAmount != null ? `$${r.maxAmount.toFixed(2)}` : 'Unbounded (∞)'}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase bg-purple-50 text-purple-700 border border-purple-200">
+                        {r.requiredRole}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <button
+                        type="button"
+                        disabled={!isAdmin}
+                        onClick={() => handleToggleRule(r)}
+                        className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                          r.isActive
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-slate-100 text-slate-500'
+                        }`}
+                      >
+                        {r.isActive ? 'Active' : 'Paused'}
+                      </button>
+                    </td>
                     {isAdmin && (
-                      <th scope="col">
-                        <span className="sr-only">Delete</span>
-                      </th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody role="rowgroup">
-                  {rules.map((r) => (
-                    <tr role="row" key={r.id}>
-                      <td role="cell" className="num font-bold max-lg:!hidden">
-                        {r.stepOrder}
-                      </td>
-                      <td role="cell" className="font-bold max-lg:order-1">
-                        <span className="lg:hidden">Step {r.stepOrder}. </span>
-                        {r.name}
-                      </td>
-                      <td role="cell" className="slip-wide num max-lg:order-3">
-                        {r.maxAmount != null
-                          ? `${formatMoney(r.minAmount, orgCurrency)} to ${formatMoney(
-                              r.maxAmount,
-                              orgCurrency
-                            )}`
-                          : `${formatMoney(r.minAmount, orgCurrency)} and up`}
-                      </td>
-                      <td role="cell" className="self-center max-lg:order-4">
-                        <span className="text-ink-muted lg:hidden">Signed by </span>
-                        <span className="font-bold capitalize">{r.requiredRole}</span>
-                      </td>
-                      <td role="cell" className="max-lg:order-5 max-lg:text-right">
+                      <td className="px-4 py-3 text-right">
                         <button
                           type="button"
-                          role="switch"
-                          aria-checked={r.isActive}
-                          aria-label={`${r.name} is in use`}
-                          disabled={!isAdmin}
-                          onClick={() => handleToggleRule(r)}
-                          className={`btn btn-sm disabled:opacity-100 ${
-                            r.isActive
-                              ? 'bg-order text-white enabled:hover:bg-[#08443c]'
-                              : 'border-2 border-rule bg-white text-ink-muted enabled:hover:bg-ground'
-                          }`}
+                          onClick={() => handleDeleteRule(r.id)}
+                          className="text-slate-400 hover:text-red-600 p-1"
+                          title="Delete rule"
                         >
-                          {r.isActive ? 'On' : 'Paused'}
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </td>
-                      {isAdmin && (
-                        <td role="cell" className="text-right max-lg:order-2">
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteRule(r.id)}
-                            className="btn-icon"
-                            aria-label={`Delete the rule ${r.name}`}
-                            title="Delete rule"
-                          >
-                            <Trash2 className="h-5 w-5" aria-hidden="true" />
-                          </button>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-
-            {isAdmin && (
-              <form onSubmit={handleCreateRule} className="border-t-2 border-ground pt-5">
-                <h3 className="text-lg font-bold">Add a rule</h3>
-                <div className="mt-3 grid grid-cols-2 gap-4 lg:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr_90px]">
-                  <div className="col-span-2 lg:col-span-1">
-                    <label className="label" htmlFor="rule-name">
-                      Name
-                    </label>
-                    <input
-                      id="rule-name"
-                      type="text"
-                      required
-                      placeholder="CFO sign-off"
-                      value={newRule.name}
-                      onChange={(e) => setNewRule({ ...newRule, name: e.target.value })}
-                      className="field"
-                    />
-                  </div>
-                  <div>
-                    <label className="label" htmlFor="rule-min">
-                      From
-                    </label>
-                    <input
-                      id="rule-min"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={newRule.minAmount}
-                      onChange={(e) =>
-                        setNewRule({ ...newRule, minAmount: parseFloat(e.target.value) || 0 })
-                      }
-                      className="field num"
-                    />
-                  </div>
-                  <div>
-                    <label className="label" htmlFor="rule-max">
-                      Up to
-                    </label>
-                    <input
-                      id="rule-max"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      placeholder="No limit"
-                      value={newRule.maxAmount}
-                      onChange={(e) => setNewRule({ ...newRule, maxAmount: e.target.value })}
-                      className="field num"
-                    />
-                  </div>
-                  <div>
-                    <label className="label" htmlFor="rule-role">
-                      Signed by
-                    </label>
-                    <select
-                      id="rule-role"
-                      value={newRule.requiredRole}
-                      onChange={(e) =>
-                        setNewRule({
-                          ...newRule,
-                          requiredRole: e.target.value as 'approver' | 'admin',
-                        })
-                      }
-                      className="field"
-                    >
-                      <option value="approver">Approver</option>
-                      <option value="admin">Admin</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="label" htmlFor="rule-step">
-                      Step
-                    </label>
-                    <input
-                      id="rule-step"
-                      type="number"
-                      min="1"
-                      max="10"
-                      value={newRule.stepOrder}
-                      onChange={(e) =>
-                        setNewRule({ ...newRule, stepOrder: parseInt(e.target.value, 10) || 1 })
-                      }
-                      className="field num"
-                    />
-                  </div>
-                </div>
-                <button type="submit" className="btn btn-primary mt-4">
-                  <Plus className="h-5 w-5" aria-hidden="true" />
-                  Add rule
-                </button>
-              </form>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'team' && (
-          <div className="sheet space-y-6">
-            <div>
-              <h2 className="h2">Team</h2>
-              <p className="mt-2 max-w-[68ch] text-base text-ink-muted">
-                Members add and correct invoices, approvers sign off, and admins do both and run
-                these settings.
-              </p>
-            </div>
-
-            {listError && <ErrorNote onRetry={loadRulesAndMembers}>{listError}</ErrorNote>}
-            {memberError && <ErrorNote>{memberError}</ErrorNote>}
-
-            {members.length > 0 && (
-              <table role="table" className="tbl tbl-slips tbl-on-sheet">
-                <thead role="rowgroup">
-                  <tr role="row">
-                    <th scope="col">Name</th>
-                    <th scope="col">Email</th>
-                    <th scope="col">Role</th>
-                    {isAdmin && (
-                      <th scope="col">
-                        <span className="sr-only">Remove</span>
-                      </th>
                     )}
                   </tr>
-                </thead>
-                <tbody role="rowgroup">
-                  {members.map((m) => (
-                    <tr role="row" key={m.id}>
-                      <td role="cell" className="font-bold max-lg:order-1">
-                        {m.name}
-                        {m.id === user?.id && (
-                          <span className="font-normal text-ink-muted"> (you)</span>
-                        )}
-                      </td>
-                      <td role="cell" className="slip-wide break-all max-lg:order-3">
-                        {m.email}
-                      </td>
-                      <td role="cell" className="slip-wide max-lg:order-4">
-                        {isAdmin && m.id !== user?.id ? (
-                          <select
-                            aria-label={`Role of ${m.name}`}
-                            value={m.role}
-                            onChange={(e) => handleChangeMemberRole(m.id, e.target.value as UserRole)}
-                            className="field !w-40"
-                          >
-                            <option value="member">Member</option>
-                            <option value="approver">Approver</option>
-                            <option value="admin">Admin</option>
-                          </select>
-                        ) : (
-                          <span className="capitalize">{m.role}</span>
-                        )}
-                      </td>
-                      {isAdmin && (
-                        <td role="cell" className="text-right max-lg:order-2">
-                          {m.id !== user?.id && (
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveMember(m.id)}
-                              className="btn-icon"
-                              aria-label={`Remove ${m.name}`}
-                              title="Remove member"
-                            >
-                              <Trash2 className="h-5 w-5" aria-hidden="true" />
-                            </button>
-                          )}
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-
-            {isAdmin && (
-              <form onSubmit={handleAddMember} className="border-t-2 border-ground pt-5">
-                <h3 className="text-lg font-bold">Add someone</h3>
-                <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <div>
-                    <label className="label" htmlFor="member-name">
-                      Full name
-                    </label>
-                    <input
-                      id="member-name"
-                      type="text"
-                      required
-                      value={newMember.name}
-                      onChange={(e) => setNewMember({ ...newMember, name: e.target.value })}
-                      className="field"
-                    />
-                  </div>
-                  <div>
-                    <label className="label" htmlFor="member-email">
-                      Email
-                    </label>
-                    <input
-                      id="member-email"
-                      type="email"
-                      required
-                      autoComplete="off"
-                      value={newMember.email}
-                      onChange={(e) => setNewMember({ ...newMember, email: e.target.value })}
-                      className="field"
-                    />
-                  </div>
-                  <div>
-                    <label className="label" htmlFor="member-password">
-                      First password
-                    </label>
-                    <input
-                      id="member-password"
-                      type="password"
-                      required
-                      minLength={8}
-                      autoComplete="new-password"
-                      placeholder="At least 8 characters"
-                      value={newMember.password}
-                      onChange={(e) => setNewMember({ ...newMember, password: e.target.value })}
-                      className="field"
-                    />
-                  </div>
-                  <div>
-                    <label className="label" htmlFor="member-role">
-                      Role
-                    </label>
-                    <select
-                      id="member-role"
-                      value={newMember.role}
-                      onChange={(e) =>
-                        setNewMember({ ...newMember, role: e.target.value as UserRole })
-                      }
-                      className="field"
-                    >
-                      <option value="approver">Approver</option>
-                      <option value="member">Member</option>
-                      <option value="admin">Admin</option>
-                    </select>
-                  </div>
-                </div>
-                <button type="submit" className="btn btn-primary mt-4">
-                  <Plus className="h-5 w-5" aria-hidden="true" />
-                  Add to the team
-                </button>
-              </form>
-            )}
+                ))}
+              </tbody>
+            </table>
           </div>
-        )}
-      </div>
+
+          {isAdmin && (
+            <form
+              onSubmit={handleCreateRule}
+              className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3"
+            >
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                Add New Approval Tier
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                <input
+                  type="text"
+                  required
+                  placeholder="Rule Name (e.g. CFO Signoff)"
+                  value={newRule.name}
+                  onChange={(e) => setNewRule({ ...newRule, name: e.target.value })}
+                  className="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white"
+                />
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="Min ($)"
+                  value={newRule.minAmount}
+                  onChange={(e) =>
+                    setNewRule({ ...newRule, minAmount: parseFloat(e.target.value) || 0 })
+                  }
+                  className="px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono bg-white"
+                />
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="Max ($) or blank"
+                  value={newRule.maxAmount}
+                  onChange={(e) => setNewRule({ ...newRule, maxAmount: e.target.value })}
+                  className="px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono bg-white"
+                />
+                <div className="flex space-x-2">
+                  <select
+                    value={newRule.requiredRole}
+                    onChange={(e) =>
+                      setNewRule({
+                        ...newRule,
+                        requiredRole: e.target.value as 'approver' | 'admin',
+                      })
+                    }
+                    className="flex-1 px-2 py-2 border border-slate-300 rounded-lg text-xs bg-white"
+                  >
+                    <option value="approver">Approver</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="1"
+                    max="10"
+                    title="Step Order"
+                    value={newRule.stepOrder}
+                    onChange={(e) =>
+                      setNewRule({ ...newRule, stepOrder: parseInt(e.target.value, 10) || 1 })
+                    }
+                    className="w-14 px-2 py-2 border border-slate-300 rounded-lg text-xs font-mono text-center bg-white"
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                className="inline-flex items-center space-x-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Rule</span>
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+
+      {/* TAB 4: Team Members & Role Access */}
+      {activeTab === 'team' && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6">
+          <div>
+            <div className="flex items-center space-x-2.5 mb-1">
+              <Users className="w-5 h-5 text-emerald-600" />
+              <h2 className="text-lg font-bold text-slate-900">Team Members &amp; Roles</h2>
+            </div>
+            <p className="text-xs text-slate-500">
+              Manage organization users across <code className="font-mono">admin</code>,{' '}
+              <code className="font-mono">approver</code>, and <code className="font-mono">member</code> roles.
+            </p>
+          </div>
+
+          {memberError && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
+              {memberError}
+            </div>
+          )}
+
+          <div className="border border-slate-200 rounded-xl overflow-hidden">
+            <table className="min-w-full divide-y divide-slate-200 text-xs">
+              <thead className="bg-slate-50 text-slate-600 font-semibold uppercase">
+                <tr>
+                  <th className="px-4 py-3 text-left">Name</th>
+                  <th className="px-4 py-3 text-left">Email</th>
+                  <th className="px-4 py-3 text-center">Role</th>
+                  {isAdmin && <th className="px-4 py-3 text-right">Action</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 bg-white">
+                {members.map((m) => (
+                  <tr key={m.id}>
+                    <td className="px-4 py-3 font-semibold text-slate-900">
+                      {m.name} {m.id === user?.id && <span className="text-emerald-600">(You)</span>}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600 font-mono">{m.email}</td>
+                    <td className="px-4 py-3 text-center">
+                      {isAdmin && m.id !== user?.id ? (
+                        <select
+                          value={m.role}
+                          onChange={(e) =>
+                            handleChangeMemberRole(m.id, e.target.value as UserRole)
+                          }
+                          className="px-2 py-1 border border-slate-300 rounded text-xs font-semibold uppercase bg-white"
+                        >
+                          <option value="member">member</option>
+                          <option value="approver">approver</option>
+                          <option value="admin">admin</option>
+                        </select>
+                      ) : (
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase bg-slate-100 text-slate-700 border border-slate-200">
+                          {m.role}
+                        </span>
+                      )}
+                    </td>
+                    {isAdmin && (
+                      <td className="px-4 py-3 text-right">
+                        {m.id !== user?.id && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveMember(m.id)}
+                            className="text-slate-400 hover:text-red-600 p-1"
+                            title="Remove member"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {isAdmin && (
+            <form
+              onSubmit={handleAddMember}
+              className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3"
+            >
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                Invite / Add Team Member
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <input
+                  type="text"
+                  required
+                  placeholder="Full Name"
+                  value={newMember.name}
+                  onChange={(e) => setNewMember({ ...newMember, name: e.target.value })}
+                  className="px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white"
+                />
+                <input
+                  type="email"
+                  required
+                  placeholder="Email Address"
+                  value={newMember.email}
+                  onChange={(e) => setNewMember({ ...newMember, email: e.target.value })}
+                  className="px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white"
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  placeholder="Initial Password (min 8)"
+                  value={newMember.password}
+                  onChange={(e) => setNewMember({ ...newMember, password: e.target.value })}
+                  className="px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white"
+                />
+                <select
+                  value={newMember.role}
+                  onChange={(e) =>
+                    setNewMember({ ...newMember, role: e.target.value as UserRole })
+                  }
+                  className="px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white"
+                >
+                  <option value="approver">Approver</option>
+                  <option value="member">Member</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+              <button
+                type="submit"
+                className="inline-flex items-center space-x-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Team Member</span>
+              </button>
+            </form>
+          )}
+        </div>
+      )}
     </div>
   );
 };

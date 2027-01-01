@@ -1,69 +1,53 @@
 import React, { useEffect, useState } from 'react';
-import { PackageCheck, Plus, Trash2 } from 'lucide-react';
 import { apiRequest } from '../api/client';
-import { Joint, MiniJoint } from '../components/Cut';
-import { Dialog, Empty, ErrorNote, Loading, PageHead, Tag } from '../components/ui';
-import { formatMoney, formatQuantity, humanize, plural, sameCurrencyTotal } from '../lib/format';
-import { PurchaseOrder, PurchaseOrderLine, Supplier } from '../types';
-
-const newNumber = (prefix: string) =>
-  `${prefix}-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
-const today = () => new Date().toISOString().split('T')[0];
-
-const receivedFor = (po: PurchaseOrder, line: PurchaseOrderLine): number =>
-  (po.goodsReceipts || [])
-    .flatMap((gr) => gr.lines)
-    .filter((l) => l.purchaseOrderLineId === line.id)
-    .reduce((sum, l) => sum + l.quantityReceived, 0);
+import { PurchaseOrder, Supplier } from '../types';
+import { Plus, FileSpreadsheet, PackageCheck, AlertCircle, Trash2 } from 'lucide-react';
 
 export const PurchaseOrders: React.FC = () => {
-  const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[] | null>(null);
+  const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [isPoOpen, setIsPoOpen] = useState(false);
-  const [receivingPo, setReceivingPo] = useState<PurchaseOrder | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isPoModalOpen, setIsPoModalOpen] = useState(false);
+  const [isGrModalOpen, setIsGrModalOpen] = useState(false);
+  const [selectedPo, setSelectedPo] = useState<PurchaseOrder | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  // New order form
+  // New PO form state
   const [poForm, setPoForm] = useState({
     supplierId: '',
-    poNumber: newNumber('PO'),
+    poNumber: `PO-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
     currency: 'USD',
-    issueDate: today(),
+    issueDate: new Date().toISOString().split('T')[0],
     notes: '',
-    lines: [{ description: '', quantity: 1, unitPrice: 100 }],
+    lines: [
+      { description: '', quantity: 1, unitPrice: 100 },
+    ],
   });
 
-  // Delivery form
+  // Goods receipt form state
   const [grForm, setGrForm] = useState({
-    receiptNumber: newNumber('GR'),
-    receivedDate: today(),
+    receiptNumber: `GR-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+    receivedDate: new Date().toISOString().split('T')[0],
     notes: '',
-    lines: [] as Array<{
-      purchaseOrderLineId: string;
-      description: string;
-      quantityOrdered: number;
-      quantityReceived: number;
-    }>,
+    lines: [] as Array<{ purchaseOrderLineId: string; description: string; quantityOrdered: number; quantityReceived: number }>,
   });
 
   const loadData = async () => {
     try {
-      setLoadError(null);
+      setIsLoading(true);
       const [poRes, supRes] = await Promise.all([
         apiRequest<{ purchaseOrders: PurchaseOrder[] }>('/purchase-orders'),
         apiRequest<{ suppliers: Supplier[] }>('/suppliers'),
       ]);
       setPurchaseOrders(poRes.purchaseOrders);
       setSuppliers(supRes.suppliers);
-      if (supRes.suppliers.length > 0) {
-        setPoForm((prev) =>
-          prev.supplierId ? prev : { ...prev, supplierId: supRes.suppliers[0].id }
-        );
+      if (supRes.suppliers.length > 0 && !poForm.supplierId) {
+        setPoForm((prev) => ({ ...prev, supplierId: supRes.suppliers[0].id }));
       }
     } catch (err: any) {
-      setLoadError(err.message || 'Failed to load purchase orders');
+      setError(err.message || 'Failed to load purchase orders');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -92,41 +76,32 @@ export const PurchaseOrders: React.FC = () => {
     setPoForm((prev) => ({ ...prev, lines: updated }));
   };
 
-  const openPoForm = () => {
-    setFormError(null);
-    setIsPoOpen(true);
-  };
-
   const handleCreatePo = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      setFormError(null);
-      setIsSaving(true);
+      setError(null);
       await apiRequest('/purchase-orders', {
         method: 'POST',
         body: JSON.stringify(poForm),
       });
-      setIsPoOpen(false);
+      setIsPoModalOpen(false);
       setPoForm((prev) => ({
         ...prev,
-        poNumber: newNumber('PO'),
+        poNumber: `PO-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
         notes: '',
         lines: [{ description: '', quantity: 1, unitPrice: 100 }],
       }));
       loadData();
     } catch (err: any) {
-      setFormError(err.message || 'Failed to create PO');
-    } finally {
-      setIsSaving(false);
+      setError(err.message || 'Failed to create PO');
     }
   };
 
-  const openReceiptForm = (po: PurchaseOrder) => {
-    setFormError(null);
-    setReceivingPo(po);
+  const handleOpenGrModal = (po: PurchaseOrder) => {
+    setSelectedPo(po);
     setGrForm({
-      receiptNumber: newNumber('GR'),
-      receivedDate: today(),
+      receiptNumber: `GR-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+      receivedDate: new Date().toISOString().split('T')[0],
       notes: '',
       lines: po.lines.map((l) => ({
         purchaseOrderLineId: l.id,
@@ -135,431 +110,383 @@ export const PurchaseOrders: React.FC = () => {
         quantityReceived: l.quantity, // Default to receiving full quantity
       })),
     });
+    setIsGrModalOpen(true);
   };
 
   const handleCreateGr = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!receivingPo) return;
+    if (!selectedPo) return;
 
     try {
-      setFormError(null);
-      setIsSaving(true);
-      await apiRequest(`/purchase-orders/${receivingPo.id}/goods-receipt`, {
+      await apiRequest(`/purchase-orders/${selectedPo.id}/goods-receipt`, {
         method: 'POST',
         body: JSON.stringify(grForm),
       });
-      setReceivingPo(null);
+      setIsGrModalOpen(false);
       loadData();
     } catch (err: any) {
-      setFormError(err.message || 'Failed to record Goods Receipt');
-    } finally {
-      setIsSaving(false);
+      setError(err.message || 'Failed to record Goods Receipt');
     }
   };
 
-  const total = purchaseOrders
-    ? sameCurrencyTotal(
-        purchaseOrders.map((p) => ({ amount: p.totalAmount, currency: p.currency }))
-      )
-    : null;
-  const poFormTotal = poForm.lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
-
-  const addButton = (
-    <button type="button" onClick={openPoForm} className="btn btn-primary">
-      <Plus className="h-5 w-5" aria-hidden="true" />
-      New purchase order
-    </button>
-  );
-
   return (
-    <div>
-      <PageHead
-        color="order"
-        title="Purchase orders"
-        intro="What you agreed to buy, and how much of it has arrived."
-        cut={
-          purchaseOrders && purchaseOrders.length > 0
-            ? total
-              ? {
-                  value: total.amount,
-                  figure: formatMoney(total.amount, total.currency),
-                  caption: `on ${plural(purchaseOrders.length, 'order')}`,
-                }
-              : {
-                  value: purchaseOrders.length,
-                  mode: 'count',
-                  figure: String(purchaseOrders.length),
-                  caption: 'orders, in more than one currency',
-                }
-            : null
-        }
-        actions={
-          <button
-            type="button"
-            onClick={openPoForm}
-            className="btn bg-white text-ink hover:bg-order-soft"
-          >
-            <Plus className="h-5 w-5" aria-hidden="true" />
-            New purchase order
-          </button>
-        }
-      />
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Purchase Orders & Goods Receipts</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Create PO commitments and record received deliveries for 2-way and 3-way invoice matching.
+          </p>
+        </div>
+        <button
+          onClick={() => setIsPoModalOpen(true)}
+          className="inline-flex items-center space-x-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors self-start"
+        >
+          <Plus className="w-4 h-4" />
+          <span>New Purchase Order</span>
+        </button>
+      </div>
 
-      <div className="mt-3 space-y-3 px-3 sm:px-8 lg:px-0">
-        {loadError && <ErrorNote onRetry={loadData}>{loadError}</ErrorNote>}
-        {!purchaseOrders ? (
-          !loadError && <Loading label="Fetching your orders…" />
-        ) : purchaseOrders.length === 0 ? (
-          <Empty title="No purchase orders yet" action={addButton}>
-            Add your first one. Invoices that name it are then held against it automatically.
-          </Empty>
-        ) : (
-          <ul className="space-y-3">
-            {purchaseOrders.map((po) => {
-              const receipts = po.goodsReceipts?.length || 0;
-              return (
-                <li key={po.id} className="bg-white">
-                  <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-4 pb-3 pt-4 sm:px-5">
-                    <div className="min-w-0 flex-1 basis-60">
-                      <h2 className="font-display text-[28px] font-bold leading-none">
-                        {po.poNumber}
-                      </h2>
-                      <p className="mt-1.5 text-[15px] text-ink-muted">
-                        {po.supplier?.name}, issued {po.issueDate.split('T')[0]}
-                      </p>
-                      <div className="mt-2.5 flex flex-wrap gap-2">
-                        <Tag>{humanize(po.status)}</Tag>
-                        {receipts > 0 ? (
-                          <Tag tone="bg-receipt text-ink">
-                            {receipts === 1 ? '1 delivery' : `${receipts} deliveries`}
-                          </Tag>
-                        ) : (
-                          <Tag tone="bg-bill-soft text-bill-deep">Nothing delivered yet</Tag>
-                        )}
-                      </div>
+      {error && (
+        <div className="p-3 bg-red-50 border border-red-200 rounded-lg flex items-center space-x-2 text-sm text-red-700">
+          <AlertCircle className="w-4 h-4 flex-shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="bg-white rounded-xl border border-slate-200 p-12 text-center text-slate-500 text-sm">
+          Loading purchase orders...
+        </div>
+      ) : purchaseOrders.length === 0 ? (
+        <div className="bg-white rounded-xl border border-dashed border-slate-300 p-12 text-center">
+          <FileSpreadsheet className="w-10 h-10 text-slate-400 mx-auto mb-3" />
+          <h3 className="text-base font-semibold text-slate-800">No Purchase Orders yet</h3>
+          <p className="text-sm text-slate-500 mt-1">Create your first PO to start automated matching.</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {purchaseOrders.map((po) => {
+            const hasReceipts = po.goodsReceipts && po.goodsReceipts.length > 0;
+            return (
+              <div key={po.id} className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+                <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-slate-100 gap-4">
+                  <div>
+                    <div className="flex items-center space-x-3">
+                      <span className="font-mono text-base font-bold text-slate-900">{po.poNumber}</span>
+                      <span className="text-xs px-2.5 py-0.5 rounded-full font-semibold uppercase bg-slate-100 text-slate-700 border border-slate-200">
+                        {po.status}
+                      </span>
+                      {hasReceipts ? (
+                        <span className="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center space-x-1">
+                          <PackageCheck className="w-3.5 h-3.5 mr-1 inline" />
+                          <span>Goods Received ({po.goodsReceipts?.length})</span>
+                        </span>
+                      ) : (
+                        <span className="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                          Awaiting Goods Receipt
+                        </span>
+                      )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-                      <p className="num text-2xl font-bold">
-                        {formatMoney(po.totalAmount, po.currency)}{' '}
-                        <span className="text-sm font-normal text-ink-muted">{po.currency}</span>
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => openReceiptForm(po)}
-                        aria-label={`Record a delivery for ${po.poNumber}`}
-                        className="btn btn-plain btn-sm"
-                      >
-                        <PackageCheck className="h-4 w-4" aria-hidden="true" />
-                        Record a delivery
-                      </button>
-                    </div>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Supplier: <span className="font-semibold text-slate-800">{po.supplier?.name}</span> • Issue Date: {po.issueDate.split('T')[0]}
+                    </p>
                   </div>
 
-                  <table role="table" className="tbl tbl-slips !border-spacing-0">
-                    <thead role="rowgroup">
-                      <tr role="row">
-                        <th scope="col" className="sm:!pl-5">
-                          Item
-                        </th>
-                        <th scope="col">Received</th>
-                        <th scope="col" className="text-right">
-                          Each
-                        </th>
-                        <th scope="col" className="text-right sm:!pr-5">
-                          Total
-                        </th>
+                  <div className="flex items-center space-x-4">
+                    <div className="text-right">
+                      <div className="text-xs text-slate-400 uppercase tracking-wider font-semibold">PO Total</div>
+                      <div className="text-lg font-bold text-slate-900 font-mono">
+                        ${po.totalAmount.toFixed(2)} {po.currency}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => handleOpenGrModal(po)}
+                      className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg border border-slate-200 transition-colors"
+                    >
+                      + Record Goods Receipt
+                    </button>
+                  </div>
+                </div>
+
+                {/* Line Items Table */}
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-xs">
+                    <thead>
+                      <tr className="text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-100">
+                        <th className="pb-2 text-left">#</th>
+                        <th className="pb-2 text-left">Description</th>
+                        <th className="pb-2 text-center">Qty Ordered</th>
+                        <th className="pb-2 text-center">Qty Received</th>
+                        <th className="pb-2 text-right">Unit Price</th>
+                        <th className="pb-2 text-right">Line Total</th>
                       </tr>
                     </thead>
-                    <tbody role="rowgroup">
+                    <tbody className="divide-y divide-slate-50">
                       {po.lines.map((l) => {
-                        const received = receivedFor(po, l);
-                        const done = received >= l.quantity;
+                        // calculate received qty
+                        let qtyReceived = 0;
+                        if (po.goodsReceipts) {
+                          for (const gr of po.goodsReceipts) {
+                            for (const grLine of gr.lines) {
+                              if (grLine.purchaseOrderLineId === l.id) {
+                                qtyReceived += grLine.quantityReceived;
+                              }
+                            }
+                          }
+                        }
                         return (
-                          <tr
-                            role="row"
-                            key={l.id}
-                            className="max-lg:!mb-0 max-lg:border-t-2 max-lg:border-ground"
-                          >
-                            <td
-                              role="cell"
-                              className="slip-wide border-ground sm:!pl-5 lg:border-t-2"
-                            >
-                              {l.lineNumber}. {l.description}
-                            </td>
-                            <td role="cell" className="slip-wide border-ground lg:border-t-2">
-                              <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                                <MiniJoint
-                                  mode="count"
-                                  top={l.quantity}
-                                  bottom={received}
-                                  bottomColor="receipt"
-                                  locked={done}
-                                />
-                                <span className={`num ${done ? '' : 'font-bold text-bill-deep'}`}>
-                                  {formatQuantity(received)} of {formatQuantity(l.quantity)}
-                                </span>
+                          <tr key={l.id} className="text-slate-700">
+                            <td className="py-2 text-slate-400">{l.lineNumber}</td>
+                            <td className="py-2 font-medium">{l.description}</td>
+                            <td className="py-2 text-center font-mono">{l.quantity}</td>
+                            <td className="py-2 text-center font-mono">
+                              <span className={qtyReceived >= l.quantity ? 'text-emerald-700 font-semibold' : 'text-amber-600'}>
+                                {qtyReceived} / {l.quantity}
                               </span>
                             </td>
-                            <td
-                              role="cell"
-                              data-label="Each"
-                              className="num border-ground lg:border-t-2 lg:text-right"
-                            >
-                              {formatMoney(l.unitPrice, po.currency)}
-                            </td>
-                            <td
-                              role="cell"
-                              data-label="Total"
-                              className="num border-ground text-right font-bold sm:!pr-5 lg:border-t-2"
-                            >
-                              {formatMoney(l.totalAmount, po.currency)}
-                            </td>
+                            <td className="py-2 text-right font-mono">${l.unitPrice.toFixed(2)}</td>
+                            <td className="py-2 text-right font-mono font-semibold">${l.totalAmount.toFixed(2)}</td>
                           </tr>
                         );
                       })}
                     </tbody>
                   </table>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
-      {/* New purchase order */}
-      {isPoOpen && (
-        <Dialog title="New purchase order" size="md" onClose={() => setIsPoOpen(false)}>
-          <form onSubmit={handleCreatePo} className="space-y-5">
-            {formError && <ErrorNote>{formError}</ErrorNote>}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="label" htmlFor="po-supplier">
-                  Supplier
-                </label>
-                <select
-                  id="po-supplier"
-                  required
-                  value={poForm.supplierId}
-                  onChange={(e) => setPoForm({ ...poForm, supplierId: e.target.value })}
-                  className="field"
-                >
-                  {suppliers.length === 0 && (
-                    <option value="">No suppliers yet, add one first</option>
-                  )}
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="label" htmlFor="po-number">
-                  Order number
-                </label>
-                <input
-                  id="po-number"
-                  type="text"
-                  required
-                  value={poForm.poNumber}
-                  onChange={(e) => setPoForm({ ...poForm, poNumber: e.target.value })}
-                  className="field"
-                />
-              </div>
-              <div>
-                <label className="label" htmlFor="po-date">
-                  Issue date
-                </label>
-                <input
-                  id="po-date"
-                  type="date"
-                  value={poForm.issueDate}
-                  onChange={(e) => setPoForm({ ...poForm, issueDate: e.target.value })}
-                  className="field"
-                />
-              </div>
-              <div>
-                <label className="label" htmlFor="po-currency">
-                  Currency
-                </label>
-                <input
-                  id="po-currency"
-                  type="text"
-                  value={poForm.currency}
-                  onChange={(e) => setPoForm({ ...poForm, currency: e.target.value })}
-                  className="field uppercase"
-                />
-              </div>
-            </div>
-
-            <fieldset>
-              <legend className="label">Lines</legend>
-              <div className="space-y-[3px]">
-                {poForm.lines.map((line, idx) => (
-                  <div
-                    key={idx}
-                    className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_44px] items-center gap-2 bg-white p-3 sm:grid-cols-[minmax(0,1fr)_80px_112px_104px_44px]"
+      {/* New Purchase Order Modal */}
+      {isPoModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full p-6 border border-slate-200 animate-in fade-in max-h-[90vh] overflow-y-auto">
+            <h3 className="text-lg font-bold text-slate-900 mb-4">Create Purchase Order</h3>
+            <form onSubmit={handleCreatePo} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    Supplier *
+                  </label>
+                  <select
+                    required
+                    value={poForm.supplierId}
+                    onChange={(e) => setPoForm({ ...poForm, supplierId: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
                   >
-                    <input
-                      type="text"
-                      required
-                      aria-label={`Line ${idx + 1}, description`}
-                      placeholder="Description"
-                      value={line.description}
-                      onChange={(e) => handleLineChange(idx, 'description', e.target.value)}
-                      className="field col-span-3 sm:col-span-1"
-                    />
-                    <input
-                      type="number"
-                      min="1"
-                      aria-label={`Line ${idx + 1}, quantity`}
-                      value={line.quantity}
-                      onChange={(e) =>
-                        handleLineChange(idx, 'quantity', parseFloat(e.target.value) || 1)
-                      }
-                      className="field num text-right"
-                    />
-                    <input
-                      type="number"
-                      step="0.01"
-                      aria-label={`Line ${idx + 1}, unit price`}
-                      value={line.unitPrice}
-                      onChange={(e) =>
-                        handleLineChange(idx, 'unitPrice', parseFloat(e.target.value) || 0)
-                      }
-                      className="field num text-right"
-                    />
-                    <span className="num hidden text-right text-[15px] font-bold sm:block">
-                      {formatMoney(line.quantity * line.unitPrice, poForm.currency)}
-                    </span>
-                    {poForm.lines.length > 1 && (
-                      <button
-                        type="button"
-                        aria-label={`Remove line ${idx + 1}`}
-                        onClick={() => handleRemoveLine(idx)}
-                        className="btn-icon"
-                      >
-                        <Trash2 className="h-5 w-5" aria-hidden="true" />
-                      </button>
+                    {suppliers.length === 0 && (
+                      <option value="">No suppliers yet — add a supplier first</option>
                     )}
+                    {suppliers.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    PO Number *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={poForm.poNumber}
+                    onChange={(e) => setPoForm({ ...poForm, poNumber: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    Issue Date
+                  </label>
+                  <input
+                    type="date"
+                    value={poForm.issueDate}
+                    onChange={(e) => setPoForm({ ...poForm, issueDate: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    Currency
+                  </label>
+                  <input
+                    type="text"
+                    value={poForm.currency}
+                    onChange={(e) => setPoForm({ ...poForm, currency: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm uppercase"
+                  />
+                </div>
+              </div>
+
+              {/* Dynamic Line Items */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                    Line Items
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleAddLine}
+                    className="text-xs text-emerald-600 font-semibold hover:text-emerald-700"
+                  >
+                    + Add Item Line
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  {poForm.lines.map((line, idx) => (
+                    <div key={idx} className="flex items-center space-x-2">
+                      <input
+                        type="text"
+                        required
+                        placeholder="Description"
+                        value={line.description}
+                        onChange={(e) => handleLineChange(idx, 'description', e.target.value)}
+                        className="flex-1 px-3 py-1.5 border border-slate-300 rounded-md text-xs"
+                      />
+                      <input
+                        type="number"
+                        min="1"
+                        placeholder="Qty"
+                        value={line.quantity}
+                        onChange={(e) => handleLineChange(idx, 'quantity', parseFloat(e.target.value) || 1)}
+                        className="w-16 px-2 py-1.5 border border-slate-300 rounded-md text-xs font-mono text-center"
+                      />
+                      <input
+                        type="number"
+                        step="0.01"
+                        placeholder="Price"
+                        value={line.unitPrice}
+                        onChange={(e) => handleLineChange(idx, 'unitPrice', parseFloat(e.target.value) || 0)}
+                        className="w-24 px-2 py-1.5 border border-slate-300 rounded-md text-xs font-mono text-right"
+                      />
+                      <span className="text-xs font-mono w-24 text-right font-semibold">
+                        ${(line.quantity * line.unitPrice).toFixed(2)}
+                      </span>
+                      {poForm.lines.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveLine(idx)}
+                          className="p-1 text-slate-400 hover:text-red-500"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end space-x-2 pt-4 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsPoModalOpen(false)}
+                  className="px-4 py-2 border border-slate-300 text-slate-700 text-sm font-semibold rounded-lg hover:bg-slate-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors"
+                >
+                  Create Purchase Order
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Record Goods Receipt Modal */}
+      {isGrModalOpen && selectedPo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 border border-slate-200 animate-in fade-in">
+            <h3 className="text-lg font-bold text-slate-900 mb-1">Record Goods Receipt</h3>
+            <p className="text-xs text-slate-500 mb-4">
+              Enter confirmed received quantities for PO <span className="font-mono font-bold text-slate-800">{selectedPo.poNumber}</span>
+            </p>
+
+            <form onSubmit={handleCreateGr} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    Receipt # *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={grForm.receiptNumber}
+                    onChange={(e) => setGrForm({ ...grForm, receiptNumber: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    Received Date
+                  </label>
+                  <input
+                    type="date"
+                    value={grForm.receivedDate}
+                    onChange={(e) => setGrForm({ ...grForm, receivedDate: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2 border-t border-slate-100 pt-3">
+                <span className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                  Received Quantities per Line
+                </span>
+                {grForm.lines.map((line, idx) => (
+                  <div key={line.purchaseOrderLineId} className="flex items-center justify-between text-xs p-2 bg-slate-50 rounded-lg border border-slate-200">
+                    <div>
+                      <div className="font-medium text-slate-800">{line.description}</div>
+                      <div className="text-slate-400 text-[11px]">Ordered on PO: {line.quantityOrdered} units</div>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <span className="text-[11px] text-slate-500">Qty Received:</span>
+                      <input
+                        type="number"
+                        min="0"
+                        value={line.quantityReceived}
+                        onChange={(e) => {
+                          const updated = [...grForm.lines];
+                          updated[idx].quantityReceived = parseFloat(e.target.value) || 0;
+                          setGrForm({ ...grForm, lines: updated });
+                        }}
+                        className="w-20 px-2 py-1 border border-slate-300 rounded text-center font-mono text-xs bg-white"
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                <button type="button" onClick={handleAddLine} className="btn btn-plain btn-sm">
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  Add a line
+
+              <div className="flex justify-end space-x-2 pt-4 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsGrModalOpen(false)}
+                  className="px-4 py-2 border border-slate-300 text-slate-700 text-sm font-semibold rounded-lg hover:bg-slate-50 transition-colors"
+                >
+                  Cancel
                 </button>
-                <p className="num text-base">
-                  Lines come to{' '}
-                  <strong className="text-lg">{formatMoney(poFormTotal, poForm.currency)}</strong>
-                </p>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors"
+                >
+                  Save Goods Receipt
+                </button>
               </div>
-            </fieldset>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setIsPoOpen(false)} className="btn btn-plain">
-                Cancel
-              </button>
-              <button type="submit" disabled={isSaving} className="btn btn-primary">
-                {isSaving ? 'Creating…' : 'Create order'}
-              </button>
-            </div>
-          </form>
-        </Dialog>
-      )}
-
-      {/* Record a delivery */}
-      {receivingPo && (
-        <Dialog title="Record a delivery" onClose={() => setReceivingPo(null)}>
-          <form onSubmit={handleCreateGr} className="space-y-5">
-            {formError && <ErrorNote>{formError}</ErrorNote>}
-            <p className="text-base">
-              For order <strong>{receivingPo.poNumber}</strong>. Enter what really arrived.
-            </p>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="label" htmlFor="gr-number">
-                  Delivery number
-                </label>
-                <input
-                  id="gr-number"
-                  type="text"
-                  required
-                  value={grForm.receiptNumber}
-                  onChange={(e) => setGrForm({ ...grForm, receiptNumber: e.target.value })}
-                  className="field"
-                />
-              </div>
-              <div>
-                <label className="label" htmlFor="gr-date">
-                  Date it arrived
-                </label>
-                <input
-                  id="gr-date"
-                  type="date"
-                  value={grForm.receivedDate}
-                  onChange={(e) => setGrForm({ ...grForm, receivedDate: e.target.value })}
-                  className="field"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-5">
-              {grForm.lines.map((line, idx) => (
-                <div key={line.purchaseOrderLineId}>
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-                    <label
-                      htmlFor={`gr-line-${idx}`}
-                      className="min-w-0 flex-1 basis-40 text-base font-bold"
-                    >
-                      {line.description}
-                    </label>
-                    <input
-                      id={`gr-line-${idx}`}
-                      type="number"
-                      min="0"
-                      value={line.quantityReceived}
-                      onChange={(e) => {
-                        const quantityReceived = parseFloat(e.target.value) || 0;
-                        setGrForm((prev) => ({
-                          ...prev,
-                          lines: prev.lines.map((l, i) =>
-                            i === idx ? { ...l, quantityReceived } : l
-                          ),
-                        }));
-                      }}
-                      className="field num !w-28 text-right"
-                    />
-                  </div>
-                  <Joint
-                    mode="count"
-                    billTone="receipt"
-                    order={{
-                      label: 'Ordered',
-                      figure: formatQuantity(line.quantityOrdered),
-                      value: line.quantityOrdered,
-                    }}
-                    bill={{
-                      label: 'In this delivery',
-                      figure: formatQuantity(line.quantityReceived),
-                      value: line.quantityReceived,
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setReceivingPo(null)} className="btn btn-plain">
-                Cancel
-              </button>
-              <button type="submit" disabled={isSaving} className="btn btn-primary">
-                {isSaving ? 'Saving…' : 'Save delivery'}
-              </button>
-            </div>
-          </form>
-        </Dialog>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

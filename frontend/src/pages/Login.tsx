@@ -2,14 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../api/client';
-import { AuthShell } from '../components/AuthShell';
-import { ErrorNote } from '../components/ui';
-
-const DEMO_ACCOUNTS = [
-  { role: 'Admin', email: 'admin@openpayables.local', can: 'Signs off any amount and runs the settings' },
-  { role: 'Approver', email: 'approver@openpayables.local', can: 'Signs off invoices sent to approvers' },
-  { role: 'Member', email: 'member@openpayables.local', can: 'Adds and corrects invoices' },
-];
+import { KeyRound, Mail, AlertCircle, ArrowRight } from 'lucide-react';
 
 export const Login: React.FC = () => {
   const { login } = useAuth();
@@ -31,98 +24,153 @@ export const Login: React.FC = () => {
       .catch(() => undefined);
   }, []);
 
-  const signIn = async (withEmail: string, withPassword: string, fallback: string) => {
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     setError(null);
     setIsSubmitting(true);
+
     try {
-      await login(withEmail, withPassword);
+      await login(email, password);
       navigate('/');
     } catch (err: any) {
-      setError(err.message || fallback);
+      setError(err.message || 'Login failed. Please check your credentials.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    signIn(email, password, 'Login failed. Please check your credentials.');
-  };
-
-  const handleQuickLogin = (demoEmail: string) => {
+  const handleQuickLogin = async (demoEmail: string) => {
     setEmail(demoEmail);
     setPassword('password');
-    signIn(demoEmail, 'password', 'Demo login failed.');
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await login(demoEmail, 'password');
+      navigate('/');
+    } catch (err: any) {
+      setError(err.message || 'Demo login failed.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <AuthShell title="Sign in" intro="To your own accounts payable desk.">
-      {error && <ErrorNote className="mb-5">{error}</ErrorNote>}
-
-      {showDemoAccounts && (
-        <div className="mb-8">
-          <h2 className="text-base font-bold">Try it with one tap, no password</h2>
-          <div className="mt-2 space-y-[3px]">
-            {DEMO_ACCOUNTS.map((a) => (
-              <button
-                key={a.email}
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => handleQuickLogin(a.email)}
-                className="flex min-h-[52px] w-full flex-wrap items-baseline gap-x-3 bg-bill px-4 py-3 text-left transition-colors hover:bg-[#ffcb5c] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <span className="text-base font-bold">{a.role}</span>
-                <span className="text-sm">{a.can}</span>
-              </button>
-            ))}
-          </div>
+    <div className="min-h-screen bg-slate-100 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
+        <div className="w-12 h-12 rounded-xl bg-emerald-600 flex items-center justify-center text-white font-bold text-2xl mx-auto shadow-md">
+          OP
         </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {showDemoAccounts && <h2 className="text-base font-bold">Or use your own account</h2>}
-        <div>
-          <label className="label" htmlFor="login-email">
-            Email address
-          </label>
-          <input
-            id="login-email"
-            type="email"
-            required
-            autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="user@organization.com"
-            className="field"
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor="login-password">
-            Password
-          </label>
-          <input
-            id="login-password"
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="field"
-          />
-        </div>
-        <button type="submit" disabled={isSubmitting} className="btn btn-primary w-full">
-          {isSubmitting ? 'Signing in…' : 'Sign in'}
-        </button>
-      </form>
-
-      {!showDemoAccounts && (
-        <p className="mt-6 text-base text-ink-muted">
-          New here?{' '}
-          <Link to="/register" className="font-bold text-ink underline underline-offset-4">
-            Register an organization
-          </Link>
+        <h2 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
+          Sign in to OpenPayables
+        </h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Self-hosted accounts payable automation
         </p>
-      )}
-    </AuthShell>
+      </div>
+
+      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+        <div className="bg-white py-8 px-6 shadow-sm border border-slate-200 rounded-xl sm:px-10">
+          {error && (
+            <div className="mb-5 p-3 rounded-lg bg-red-50 border border-red-200 flex items-start space-x-2.5 text-sm text-red-800">
+              <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                Email Address
+              </label>
+              <div className="relative rounded-md shadow-sm">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <Mail className="w-4 h-4" />
+                </div>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="user@organization.com"
+                  className="block w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 bg-white"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                Password
+              </label>
+              <div className="relative rounded-md shadow-sm">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <KeyRound className="w-4 h-4" />
+                </div>
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="block w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 bg-white"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full mt-2 flex justify-center items-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 disabled:opacity-50 transition-colors"
+            >
+              {isSubmitting ? 'Signing in...' : 'Sign In'}
+              <ArrowRight className="w-4 h-4 ml-1.5" />
+            </button>
+          </form>
+
+          {/* Quick Demo Fill Buttons (automatically hidden when DEMO_MODE=false in self-hosted prod) */}
+          {showDemoAccounts && (
+            <div className="mt-6 pt-5 border-t border-slate-100">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider text-center mb-3">
+                1-Click Instant Demo Accounts
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => handleQuickLogin('admin@openpayables.local')}
+                  className="px-2 py-1.5 text-xs font-medium border border-slate-200 rounded-md bg-slate-50 hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-800 text-slate-700 transition-colors text-center disabled:opacity-50"
+                >
+                  Admin
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => handleQuickLogin('approver@openpayables.local')}
+                  className="px-2 py-1.5 text-xs font-medium border border-slate-200 rounded-md bg-slate-50 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-800 text-slate-700 transition-colors text-center disabled:opacity-50"
+                >
+                  Approver
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => handleQuickLogin('member@openpayables.local')}
+                  className="px-2 py-1.5 text-xs font-medium border border-slate-200 rounded-md bg-slate-50 hover:bg-slate-100 text-slate-700 transition-colors text-center disabled:opacity-50"
+                >
+                  Member
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!showDemoAccounts && (
+            <div className="mt-6 text-center">
+              <span className="text-xs text-slate-500">Need to register a new organization? </span>
+              <Link to="/register" className="text-xs font-semibold text-emerald-600 hover:text-emerald-700">
+                Register here
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 };
