@@ -35,6 +35,8 @@ npm run build
 - `server/src/config.ts` and `server/src/db.ts`: environment, demo mode and database URL logic.
 - `server/prisma/`: schema and seed. `server/tests/`: server tests.
 - `frontend/src/pages/`: Dashboard, Invoices, PurchaseOrders, Suppliers, Approvals, Settings, Login, Register.
+- `frontend/src/lib/cuts.ts` and `frontend/src/components/Cut.tsx`: the visual idea. Every edge is cut by a real number (wide teeth are thousands, narrow teeth are tens), so an invoice visibly fits its order and delivery or doesn't. Red teeth are only for a misfit.
+- `frontend/src/components/ui.tsx`: shared page head, tables' status pieces, dialogs, loading, empty and error states. Use these instead of page specific ones.
 - `api/index.js`: Vercel serverless entry. `vercel.json`: build and rewrites.
 
 ## 5. Non negotiable rules
@@ -48,6 +50,8 @@ npm run build
 ## 6. Conventions
 
 - TypeScript on both server and frontend. Keep API types in `frontend/src/types` in step with server responses.
+- Document colours are fixed: invoice yellow, order teal, delivery lilac, misfit red. They live in `frontend/tailwind.config.js`. Format money with `frontend/src/lib/format.ts`.
+- Fonts are self hosted in `frontend/public/fonts/` with their licences.
 - Add a server test for any change to matching, approvals, auth or webhooks.
 
 ## 7. Release, deploy and store sync

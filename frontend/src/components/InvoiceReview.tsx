@@ -476,39 +476,48 @@ export const InvoiceReview: React.FC<{
                     {editLines.map((line, idx) => (
                       <div
                         key={idx}
-                        className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_44px] gap-2 bg-white p-3 sm:grid-cols-[minmax(0,1fr)_88px_120px_44px]"
+                        className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_44px] items-end gap-2 bg-white p-3 sm:grid-cols-[minmax(0,1fr)_88px_120px_44px]"
                       >
-                        <input
-                          type="text"
-                          required
-                          aria-label={`Line ${idx + 1}, description`}
-                          placeholder="Description"
-                          value={line.description}
-                          onChange={(e) => updateLine(idx, { description: e.target.value })}
-                          className="field col-span-3 sm:col-span-1"
-                        />
-                        <input
-                          type="number"
-                          min="0.01"
-                          step="any"
-                          aria-label={`Line ${idx + 1}, quantity`}
-                          value={line.quantity}
-                          onChange={(e) =>
-                            updateLine(idx, { quantity: parseFloat(e.target.value) || 0 })
-                          }
-                          className="field num text-right"
-                        />
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          aria-label={`Line ${idx + 1}, unit price`}
-                          value={line.unitPrice}
-                          onChange={(e) =>
-                            updateLine(idx, { unitPrice: parseFloat(e.target.value) || 0 })
-                          }
-                          className="field num text-right"
-                        />
+                        <label className="col-span-3 min-w-0 sm:col-span-1">
+                          <span className="label">Item</span>
+                          <input
+                            type="text"
+                            required
+                            aria-label={`Line ${idx + 1}, description`}
+                            placeholder="Description"
+                            value={line.description}
+                            onChange={(e) => updateLine(idx, { description: e.target.value })}
+                            className="field"
+                          />
+                        </label>
+                        <label className="min-w-0">
+                          <span className="label">Quantity</span>
+                          <input
+                            type="number"
+                            min="0.01"
+                            step="any"
+                            aria-label={`Line ${idx + 1}, quantity`}
+                            value={line.quantity}
+                            onChange={(e) =>
+                              updateLine(idx, { quantity: parseFloat(e.target.value) || 0 })
+                            }
+                            className="field num text-right"
+                          />
+                        </label>
+                        <label className="min-w-0">
+                          <span className="label">Price each</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            aria-label={`Line ${idx + 1}, unit price`}
+                            value={line.unitPrice}
+                            onChange={(e) =>
+                              updateLine(idx, { unitPrice: parseFloat(e.target.value) || 0 })
+                            }
+                            className="field num text-right"
+                          />
+                        </label>
                         {editLines.length > 1 && (
                           <button
                             type="button"

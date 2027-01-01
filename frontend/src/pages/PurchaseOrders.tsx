@@ -255,10 +255,10 @@ export const PurchaseOrders: React.FC = () => {
                     </div>
                   </div>
 
-                  <table role="table" className="tbl tbl-slips !border-spacing-0">
+                  <table role="table" className="tbl tbl-slips !border-spacing-0 lg:table-fixed">
                     <thead role="rowgroup">
                       <tr role="row">
-                        <th scope="col" className="sm:!pl-5">
+                        <th scope="col" className="w-[40%] sm:!pl-5">
                           Item
                         </th>
                         <th scope="col">Received</th>
@@ -398,38 +398,47 @@ export const PurchaseOrders: React.FC = () => {
                 {poForm.lines.map((line, idx) => (
                   <div
                     key={idx}
-                    className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_44px] items-center gap-2 bg-white p-3 sm:grid-cols-[minmax(0,1fr)_80px_112px_104px_44px]"
+                    className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_44px] items-end gap-2 bg-white p-3 sm:grid-cols-[minmax(0,1fr)_80px_112px_104px_44px]"
                   >
-                    <input
-                      type="text"
-                      required
-                      aria-label={`Line ${idx + 1}, description`}
-                      placeholder="Description"
-                      value={line.description}
-                      onChange={(e) => handleLineChange(idx, 'description', e.target.value)}
-                      className="field col-span-3 sm:col-span-1"
-                    />
-                    <input
-                      type="number"
-                      min="1"
-                      aria-label={`Line ${idx + 1}, quantity`}
-                      value={line.quantity}
-                      onChange={(e) =>
-                        handleLineChange(idx, 'quantity', parseFloat(e.target.value) || 1)
-                      }
-                      className="field num text-right"
-                    />
-                    <input
-                      type="number"
-                      step="0.01"
-                      aria-label={`Line ${idx + 1}, unit price`}
-                      value={line.unitPrice}
-                      onChange={(e) =>
-                        handleLineChange(idx, 'unitPrice', parseFloat(e.target.value) || 0)
-                      }
-                      className="field num text-right"
-                    />
-                    <span className="num hidden text-right text-[15px] font-bold sm:block">
+                    <label className="col-span-3 min-w-0 sm:col-span-1">
+                      <span className="label">Item</span>
+                      <input
+                        type="text"
+                        required
+                        aria-label={`Line ${idx + 1}, description`}
+                        placeholder="Description"
+                        value={line.description}
+                        onChange={(e) => handleLineChange(idx, 'description', e.target.value)}
+                        className="field"
+                      />
+                    </label>
+                    <label className="min-w-0">
+                      <span className="label">Quantity</span>
+                      <input
+                        type="number"
+                        min="1"
+                        aria-label={`Line ${idx + 1}, quantity`}
+                        value={line.quantity}
+                        onChange={(e) =>
+                          handleLineChange(idx, 'quantity', parseFloat(e.target.value) || 1)
+                        }
+                        className="field num text-right"
+                      />
+                    </label>
+                    <label className="min-w-0">
+                      <span className="label">Price each</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        aria-label={`Line ${idx + 1}, unit price`}
+                        value={line.unitPrice}
+                        onChange={(e) =>
+                          handleLineChange(idx, 'unitPrice', parseFloat(e.target.value) || 0)
+                        }
+                        className="field num text-right"
+                      />
+                    </label>
+                    <span className="num hidden pb-2.5 text-right text-[15px] font-bold sm:block">
                       {formatMoney(line.quantity * line.unitPrice, poForm.currency)}
                     </span>
                     {poForm.lines.length > 1 && (
@@ -451,8 +460,10 @@ export const PurchaseOrders: React.FC = () => {
                   Add a line
                 </button>
                 <p className="num text-base">
-                  Lines come to{' '}
-                  <strong className="text-lg">{formatMoney(poFormTotal, poForm.currency)}</strong>
+                  {formatMoney(poFormTotal, poForm.currency)} plus 10% tax makes{' '}
+                  <strong className="text-lg">
+                    {formatMoney(poFormTotal * 1.1, poForm.currency)}
+                  </strong>
                 </p>
               </div>
             </fieldset>

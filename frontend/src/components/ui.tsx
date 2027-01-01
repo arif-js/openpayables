@@ -28,7 +28,7 @@ export const PageHead: React.FC<{
   <header>
     <div className={`px-5 pb-4 pt-6 sm:px-8 sm:pt-8 ${HEAD_TONES[color]}`}>
       <h1 className="font-display text-[40px] font-bold leading-[0.95] sm:text-[56px]">{title}</h1>
-      <p className="mt-2 max-w-[60ch] text-base">{intro}</p>
+      <p className="mt-2 max-w-[60ch] text-pretty text-base">{intro}</p>
       <div className="mt-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
         <p className="min-h-[60px]">
           {cut && (

@@ -26,7 +26,7 @@ export const WaitingTable: React.FC<{ invoices: Invoice[] }> = ({ invoices }) =>
         const pendingStep = inv.approvalSteps?.find((s) => s.status === 'pending');
         return (
           <tr role="row" key={inv.id}>
-            <td role="cell" className="max-lg:order-1">
+            <td role="cell" className="max-lg:order-1 lg:w-[30%]">
               <span className="block text-base font-bold">{inv.invoiceNumber}</span>
               <span className="block text-sm text-ink-muted">
                 {inv.supplier?.name || 'No supplier yet'}

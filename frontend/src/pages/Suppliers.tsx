@@ -135,7 +135,7 @@ export const Suppliers: React.FC = () => {
                       <span className="block text-sm text-ink-muted">{s.address}</span>
                     )}
                   </td>
-                  <td role="cell" data-label="Tax ID" className="slip-wide max-lg:order-3">
+                  <td role="cell" data-label="Tax ID" className="slip-wide whitespace-nowrap max-lg:order-3">
                     {s.taxId || <None />}
                   </td>
                   <td role="cell" data-label="Email" className="slip-wide break-words max-lg:order-4">
