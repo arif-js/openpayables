@@ -184,12 +184,11 @@ export const Invoices: React.FC = () => {
             Add a PDF or a photo of one. Its details are read for you and held against the order.
           </Empty>
         ) : (
-          <table role="table" className="tbl tbl-slips">
+          <table role="table" className="tbl tbl-slips-early">
             <thead role="rowgroup">
               <tr role="row">
                 <th scope="col">Invoice</th>
-                <th scope="col">Supplier</th>
-                <th scope="col">Order</th>
+                <th scope="col">Supplier and order</th>
                 <th scope="col">Fit</th>
                 <th scope="col" className="text-right">
                   Amount
@@ -203,7 +202,7 @@ export const Invoices: React.FC = () => {
             <tbody role="rowgroup">
               {invoices.map((inv) => (
                 <tr role="row" key={inv.id}>
-                  <td role="cell" className="max-lg:order-1">
+                  <td role="cell" className="max-xl:order-1">
                     <span className="block min-w-[116px] max-w-[230px] break-words text-base font-bold">
                       {inv.invoiceNumber || 'Reading…'}
                     </span>
@@ -211,27 +210,22 @@ export const Invoices: React.FC = () => {
                       {inv.fileName || 'Direct upload'}
                     </span>
                   </td>
-                  <td role="cell" className="slip-wide max-lg:order-3">
+                  <td role="cell" className="slip-wide max-xl:order-3">
                     {inv.supplier?.name || <span className="text-ink-muted">Not known yet</span>}
-                    {inv.purchaseOrder && (
-                      <span className="text-ink-muted lg:hidden">, {inv.purchaseOrder.poNumber}</span>
-                    )}
-                  </td>
-                  <td role="cell" className="max-lg:!hidden">
-                    <span className="block min-w-[100px] max-w-[160px] break-words">
-                      {inv.purchaseOrder?.poNumber || <span className="text-ink-muted">None</span>}
+                    <span className="block text-sm text-ink-muted">
+                      {inv.purchaseOrder?.poNumber || 'No order'}
                     </span>
                   </td>
-                  <td role="cell" className="slip-wide max-lg:order-4">
+                  <td role="cell" className="slip-wide max-xl:order-4">
                     <Fit invoice={inv} />
                   </td>
-                  <td role="cell" className="text-right max-lg:order-2">
+                  <td role="cell" className="text-right max-xl:order-2">
                     <Amount value={inv.totalAmount} currency={inv.currency} className="text-base" />
                   </td>
-                  <td role="cell" className="self-center max-lg:order-5">
+                  <td role="cell" className="self-center max-xl:order-5">
                     <StatusTag status={inv.status} />
                   </td>
-                  <td role="cell" className="text-right max-lg:order-6">
+                  <td role="cell" className="text-right max-xl:order-6">
                     <button
                       type="button"
                       onClick={() => openInvoice(inv.id)}

@@ -113,7 +113,7 @@ export const Suppliers: React.FC = () => {
             Add the first one yourself, or add an invoice and its supplier is created for you.
           </Empty>
         ) : (
-          <table role="table" className="tbl tbl-slips">
+          <table role="table" className="tbl tbl-slips-early">
             <thead role="rowgroup">
               <tr role="row">
                 <th scope="col">Supplier</th>
@@ -129,34 +129,34 @@ export const Suppliers: React.FC = () => {
             <tbody role="rowgroup">
               {suppliers.map((s) => (
                 <tr role="row" key={s.id}>
-                  <td role="cell" className="max-lg:order-1">
+                  <td role="cell" className="max-xl:order-1">
                     <span className="block text-base font-bold">{s.name}</span>
                     {s.address && (
                       <span className="block text-sm text-ink-muted">{s.address}</span>
                     )}
                   </td>
-                  <td role="cell" data-label="Tax ID" className="slip-wide whitespace-nowrap max-lg:order-3">
+                  <td role="cell" data-label="Tax ID" className="slip-wide whitespace-nowrap max-xl:order-3">
                     {s.taxId || <None />}
                   </td>
-                  <td role="cell" data-label="Email" className="slip-wide break-words max-lg:order-4">
+                  <td role="cell" data-label="Email" className="slip-wide break-words max-xl:order-4">
                     {s.email || <None />}
                   </td>
                   <td
                     role="cell"
                     data-label="Bank details"
-                    className="slip-wide break-words max-lg:order-5 lg:max-w-[260px]"
+                    className="slip-wide break-words max-xl:order-5 xl:max-w-[260px]"
                   >
                     {s.bankDetails || <None />}
                   </td>
                   <td
                     role="cell"
                     data-label="Linked"
-                    className="slip-wide whitespace-nowrap max-lg:order-6"
+                    className="slip-wide whitespace-nowrap max-xl:order-6"
                   >
                     {plural(s._count?.purchaseOrders || 0, 'order')},{' '}
                     {plural(s._count?.invoices || 0, 'invoice')}
                   </td>
-                  <td role="cell" className="text-right max-lg:order-2">
+                  <td role="cell" className="text-right max-xl:order-2">
                     <button
                       type="button"
                       onClick={() => openEdit(s)}
