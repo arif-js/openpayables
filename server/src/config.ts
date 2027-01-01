@@ -35,6 +35,16 @@ function resolveJwtSecret(): string {
     );
   }
 
+  // The public playground runs on several serverless instances at once. Each one
+  // must accept the sessions the others signed, or visitors are signed out at
+  // random. Its accounts and their password are public, so this is not a secret.
+  if (isEphemeralPublicDemo) {
+    return crypto
+      .createHash('sha256')
+      .update(`openpayables-playground:${process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_URL || ''}`)
+      .digest('hex');
+  }
+
   // Ephemeral runtime secret for local dev or zero-config demo instances
   const ephemeral = crypto.randomBytes(32).toString('hex');
   if (isVercel || isProduction) {

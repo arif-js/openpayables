@@ -213,6 +213,13 @@ const SQLITE_SCHEMA_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS "ExtractionRun_invoiceId_idx" ON "ExtractionRun"("invoiceId")`,
 ];
 
+/**
+ * On the public playground every serverless instance seeds its own copy of the
+ * data. Fixed ids let a session and an opened invoice work on all of them.
+ */
+const demoId = (name: string): { id?: string } =>
+  config.isEphemeralPublicDemo ? { id: `demo-${name}` } : {};
+
 export async function seedDemoWorkspaceIfEmpty(): Promise<void> {
   const existingAdmin = await prisma.user.findUnique({
     where: { email: 'admin@openpayables.local' },
@@ -223,6 +230,7 @@ export async function seedDemoWorkspaceIfEmpty(): Promise<void> {
 
   const org = await prisma.organization.create({
     data: {
+      ...demoId('org'),
       name: 'Acme Corporation (Demo)',
       currency: 'USD',
       settings: JSON.stringify({
@@ -241,6 +249,7 @@ export async function seedDemoWorkspaceIfEmpty(): Promise<void> {
   for (const u of demoUsers) {
     await prisma.user.create({
       data: {
+        ...demoId(`user-${u.role}`),
         organizationId: org.id,
         name: u.name,
         email: u.email,
@@ -252,6 +261,7 @@ export async function seedDemoWorkspaceIfEmpty(): Promise<void> {
 
   const apex = await prisma.supplier.create({
     data: {
+      ...demoId('supplier-apex'),
       organizationId: org.id,
       name: 'Apex Office Solutions',
       email: 'billing@apexoffice.example',
@@ -263,6 +273,7 @@ export async function seedDemoWorkspaceIfEmpty(): Promise<void> {
 
   const steel = await prisma.supplier.create({
     data: {
+      ...demoId('supplier-steel'),
       organizationId: org.id,
       name: 'Industrial Steel Corp',
       email: 'ap@industrialsteel.example',
@@ -274,6 +285,7 @@ export async function seedDemoWorkspaceIfEmpty(): Promise<void> {
 
   await prisma.supplier.create({
     data: {
+      ...demoId('supplier-logistics'),
       organizationId: org.id,
       name: 'Global Logistics Partners',
       email: 'invoicing@globallogistics.example',
@@ -285,6 +297,7 @@ export async function seedDemoWorkspaceIfEmpty(): Promise<void> {
 
   const po1 = await prisma.purchaseOrder.create({
     data: {
+      ...demoId('po-1'),
       organizationId: org.id,
       supplierId: apex.id,
       poNumber: 'PO-2026-001',
@@ -329,6 +342,7 @@ export async function seedDemoWorkspaceIfEmpty(): Promise<void> {
 
   const po2 = await prisma.purchaseOrder.create({
     data: {
+      ...demoId('po-2'),
       organizationId: org.id,
       supplierId: steel.id,
       poNumber: 'PO-2026-002',
@@ -373,6 +387,7 @@ export async function seedDemoWorkspaceIfEmpty(): Promise<void> {
 
   const inv1 = await prisma.invoice.create({
     data: {
+      ...demoId('invoice-1'),
       organizationId: org.id,
       supplierId: apex.id,
       purchaseOrderId: po1.id,
@@ -406,6 +421,7 @@ export async function seedDemoWorkspaceIfEmpty(): Promise<void> {
 
   const inv2 = await prisma.invoice.create({
     data: {
+      ...demoId('invoice-2'),
       organizationId: org.id,
       supplierId: steel.id,
       purchaseOrderId: po2.id,
