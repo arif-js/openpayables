@@ -204,7 +204,7 @@ export const Invoices: React.FC = () => {
               {invoices.map((inv) => (
                 <tr role="row" key={inv.id}>
                   <td role="cell" className="max-lg:order-1">
-                    <span className="block whitespace-nowrap text-base font-bold">
+                    <span className="block min-w-[116px] max-w-[230px] break-words text-base font-bold">
                       {inv.invoiceNumber || 'Reading…'}
                     </span>
                     <span className="block max-w-[190px] truncate text-sm text-ink-muted">
@@ -217,8 +217,10 @@ export const Invoices: React.FC = () => {
                       <span className="text-ink-muted lg:hidden">, {inv.purchaseOrder.poNumber}</span>
                     )}
                   </td>
-                  <td role="cell" className="whitespace-nowrap max-lg:!hidden">
-                    {inv.purchaseOrder?.poNumber || <span className="text-ink-muted">None</span>}
+                  <td role="cell" className="max-lg:!hidden">
+                    <span className="block min-w-[100px] max-w-[160px] break-words">
+                      {inv.purchaseOrder?.poNumber || <span className="text-ink-muted">None</span>}
+                    </span>
                   </td>
                   <td role="cell" className="slip-wide max-lg:order-4">
                     <Fit invoice={inv} />
