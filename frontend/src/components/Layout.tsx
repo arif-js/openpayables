@@ -157,7 +157,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               to={path}
               aria-label={label}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative flex min-h-[58px] flex-col items-center justify-center gap-1 text-[11px] font-bold leading-none ${
+              className={`relative flex min-h-[58px] flex-col items-center justify-center gap-1 text-[11px] font-bold leading-none max-[359px]:text-[10px] ${
                 isActive ? 'text-ink' : 'text-[#d9d1e6]'
               }`}
             >

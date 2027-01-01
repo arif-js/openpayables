@@ -157,7 +157,7 @@
     clip-path: polygon(0 7px, 14px 0, 100% 0, 100% 100%, 14px 100%, 0 calc(100% - 7px));
   }
   .bar-notch {
-    clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 7px 100%);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 4px 100%);
   }
 
   .piece {

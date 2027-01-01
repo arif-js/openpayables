@@ -53,7 +53,7 @@ export const PageHead: React.FC<{
             className="min-w-0 flex-[1_1_260px]"
           />
           {cut.mode !== 'count' && (
-            <p className="flex-none pt-1.5 text-sm text-ink-muted">
+            <p className="max-w-full flex-none pt-1.5 text-sm text-ink-muted">
               The edge is cut to this amount: {describeCut(cut.value)}.
             </p>
           )}
