@@ -3,17 +3,24 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { AI_PRESET_DEFAULTS, getClientAiSettings } from '../api/client';
 import {
-  Building2,
-  LayoutDashboard,
-  Users,
-  FileSpreadsheet,
-  FileText,
   CheckSquare,
+  ClipboardList,
+  FileText,
+  LayoutDashboard,
   LogOut,
-  ShieldCheck,
   Sliders,
-  Sparkles,
+  Users,
 } from 'lucide-react';
+import { Mark } from './Cut';
+
+const NAV_ITEMS = [
+  { label: 'Dashboard', short: 'Home', path: '/', icon: LayoutDashboard },
+  { label: 'Invoices', short: 'Invoices', path: '/invoices', icon: FileText },
+  { label: 'Approvals', short: 'Approvals', path: '/approvals', icon: CheckSquare },
+  { label: 'Purchase orders', short: 'Orders', path: '/purchase-orders', icon: ClipboardList },
+  { label: 'Suppliers', short: 'Suppliers', path: '/suppliers', icon: Users },
+  { label: 'AI and settings', short: 'Settings', path: '/settings', icon: Sliders },
+];
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, logout } = useAuth();
@@ -30,124 +37,139 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     };
   }, []);
 
-  const navItems = [
-    { label: 'Dashboard', path: '/', icon: LayoutDashboard },
-    { label: 'Suppliers', path: '/suppliers', icon: Users },
-    { label: 'Purchase Orders', path: '/purchase-orders', icon: FileSpreadsheet },
-    { label: 'Invoices', path: '/invoices', icon: FileText },
-    { label: 'Approvals', path: '/approvals', icon: CheckSquare },
-    { label: 'AI & Settings', path: '/settings', icon: Sliders },
-  ];
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
 
-  const roleBadgeColor = {
-    admin: 'bg-purple-100 text-purple-700 border-purple-200',
-    approver: 'bg-blue-100 text-blue-700 border-blue-200',
-    member: 'bg-slate-100 text-slate-700 border-slate-200',
-  }[user?.role || 'member'];
-
-  const aiBadgeText =
+  const aiMode =
     aiSettings.mode === 'demo'
-      ? 'AI: Demo Mode'
+      ? 'Demo mode'
       : aiSettings.mode === 'server_default'
-      ? 'AI: Server Default'
-      : `AI: ${AI_PRESET_DEFAULTS[aiSettings.mode].label}`;
+      ? 'Server default'
+      : AI_PRESET_DEFAULTS[aiSettings.mode].label;
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      {/* Top Navigation Bar */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center space-x-6">
-              <Link to="/" className="flex items-center space-x-2.5">
-                <div className="w-9 h-9 rounded-lg bg-emerald-600 flex items-center justify-center text-white font-bold text-lg shadow-sm">
-                  OP
-                </div>
-                <div>
-                  <span className="text-lg font-bold tracking-tight text-slate-900 block leading-tight">
-                    OpenPayables
-                  </span>
-                  <span className="text-xs text-slate-500 font-medium tracking-wide uppercase">
-                    Accounts Payable
-                  </span>
-                </div>
-              </Link>
+    <div className="min-h-screen lg:pl-[232px]">
+      <a
+        href="#main"
+        className="sr-only z-50 bg-bill px-4 py-3 font-bold text-ink focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
+      >
+        Skip to content
+      </a>
 
-              {user?.organization && (
-                <div className="hidden sm:flex items-center space-x-2 px-3 py-1 bg-slate-100 rounded-md border border-slate-200 text-xs font-medium text-slate-700">
-                  <Building2 className="w-3.5 h-3.5 text-slate-500" />
-                  <span>{user.organization.name}</span>
-                  <span className="text-slate-400">•</span>
-                  <span className="text-emerald-700 font-semibold">{user.organization.currency}</span>
-                </div>
-              )}
-            </div>
+      {/* Wide screens: the rail */}
+      <aside className="on-dark fixed inset-y-0 left-0 z-30 hidden w-[232px] flex-col overflow-y-auto bg-ink text-white lg:flex">
+        <Link to="/" className="flex items-center gap-3 px-5 pb-6 pt-6">
+          <Mark size={38} />
+          <span className="font-display text-[27px] font-bold leading-none">OpenPayables</span>
+        </Link>
 
-            <div className="flex items-center space-x-3">
+        <nav aria-label="Main" className="flex flex-col gap-1 pl-3">
+          {NAV_ITEMS.map(({ label, path, icon: Icon }) => {
+            const isActive = location.pathname === path;
+            return (
               <Link
-                to="/settings"
-                className="hidden md:inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-colors"
-                title="Configure AI API Key or Demo Mode"
+                key={path}
+                to={path}
+                aria-current={isActive ? 'page' : undefined}
+                className={`relative flex min-h-[46px] items-center gap-3 pl-5 pr-4 text-[16px] font-bold transition-colors ${
+                  isActive ? 'text-ink' : 'text-[#d9d1e6] hover:text-white'
+                }`}
               >
-                <Sparkles className="w-3 h-3 text-emerald-600" />
-                <span>{aiBadgeText}</span>
+                {isActive && (
+                  <span className="rail-notch absolute inset-0 bg-ground" aria-hidden="true" />
+                )}
+                <Icon className="relative h-5 w-5 flex-none" aria-hidden="true" />
+                <span className="relative">{label}</span>
               </Link>
-
-              <div className="flex items-center space-x-2">
-                <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold border ${roleBadgeColor} uppercase tracking-wider flex items-center space-x-1`}>
-                  <ShieldCheck className="w-3 h-3 mr-1 inline" />
-                  {user?.role}
-                </span>
-                <span className="text-sm font-medium text-slate-800 hidden lg:inline">
-                  {user?.name}
-                </span>
-              </div>
-
-              <button
-                onClick={() => logout()}
-                className="inline-flex items-center space-x-1 px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                title="Sign out"
-              >
-                <LogOut className="w-4 h-4" />
-                <span className="hidden sm:inline">Logout</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Secondary Sub-Nav Bar */}
-        <nav className="border-t border-slate-100 bg-slate-50/50 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-7xl mx-auto flex space-x-1 overflow-x-auto py-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = location.pathname === item.path;
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className={`inline-flex items-center space-x-2 px-3 py-2 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
-                    isActive
-                      ? 'bg-emerald-50 text-emerald-800 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                  }`}
-                >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-emerald-600' : 'text-slate-400'}`} />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </div>
+            );
+          })}
         </nav>
+
+        <div className="mt-auto space-y-4 px-5 pb-5 pt-8 text-sm leading-snug text-[#d9d1e6]">
+          <Link to="/settings" className="block hover:text-white">
+            <span className="block">Invoice reading</span>
+            <span className="font-bold text-bill">{aiMode}</span>
+          </Link>
+          {user?.organization && (
+            <p>
+              <span className="block break-words font-bold text-white">
+                {user.organization.name}
+              </span>
+              Books in {user.organization.currency}
+            </p>
+          )}
+          <p>
+            <span className="block break-words font-bold text-white">{user?.name}</span>
+            Signed in as {user?.role}
+          </p>
+          <button
+            type="button"
+            onClick={() => logout()}
+            className="-ml-2 inline-flex min-h-[44px] items-center gap-2 rounded-[3px] px-2 font-bold text-white hover:bg-white/10"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            Sign out
+          </button>
+        </div>
+      </aside>
+
+      {/* Narrow screens: a top strip and a bottom bar */}
+      <header className="on-dark sticky top-0 z-30 flex items-center gap-3 bg-ink py-2 pl-4 pr-2 text-white lg:hidden">
+        <Link to="/" aria-label="OpenPayables, dashboard" className="flex-none">
+          <Mark size={32} />
+        </Link>
+        <p className="min-w-0 flex-1 text-sm leading-tight">
+          <span className="block truncate font-bold">
+            {user?.organization?.name || 'OpenPayables'}
+          </span>
+          <span className="block truncate text-[#d9d1e6]">
+            {user?.name}, {user?.role}
+          </span>
+        </p>
+        <button
+          type="button"
+          onClick={() => logout()}
+          className="inline-flex min-h-[44px] flex-none items-center gap-2 rounded-[3px] px-3 text-sm font-bold hover:bg-white/10"
+        >
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+          Sign out
+        </button>
       </header>
 
-      {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main
+        id="main"
+        tabIndex={-1}
+        className="mx-auto max-w-[1240px] pb-28 outline-none lg:px-8 lg:pb-16 lg:pt-8"
+      >
         {children}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
-        OpenPayables • Open-Source Self-Hosted Accounts Payable Automation
-      </footer>
+      <nav
+        aria-label="Main"
+        className="on-dark fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 bg-ink pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        {NAV_ITEMS.map(({ short, label, path, icon: Icon }) => {
+          const isActive = location.pathname === path;
+          return (
+            <Link
+              key={path}
+              to={path}
+              aria-label={label}
+              aria-current={isActive ? 'page' : undefined}
+              className={`relative flex min-h-[58px] flex-col items-center justify-center gap-1 text-[11px] font-bold leading-none ${
+                isActive ? 'text-ink' : 'text-[#d9d1e6]'
+              }`}
+            >
+              {isActive && (
+                <span className="bar-notch absolute inset-x-0 top-0 h-[52px] bg-ground" aria-hidden="true" />
+              )}
+              <Icon className="relative h-5 w-5" aria-hidden="true" />
+              <span className="relative">{short}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </div>
   );
 };
